@@ -40,6 +40,7 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
 - **Layout**:
   - Compact or by-time note spacing, and zoom (Settings → Layout).
   - Tap a bar number to start a new line there, add space before the bar, or give it a section name (e.g. Chorus). These are saved in the project.
+- **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and a size slider. Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
 - **Editing**: click a note to move it to another string or fret, change its pitch or octave, or delete it.
 - **Export**: plain-text tab (.txt), downloaded or copied, or a **MIDI** file (tempo, time signature, transposed pitches, bass sound matching the synth preset).
 - **Synth sounds**: six tab-synth presets (finger, pick, slap, synth, muted, sub), chosen in the Mixer. Choosing one plays a preview.
@@ -61,6 +62,7 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
 | J | Merge the selected note into the previous one |
 | Del | Delete the selected note |
 | ? | Show all shortcuts |
+| Ctrl/⌘ + P | Print preview (press again to print) |
 
 ## Stem separation (optional PC helper)
 

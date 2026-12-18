@@ -2,6 +2,7 @@ import { TUNINGS, segmentNotes, estimateTempo, arrange, positionsFor, noteName, 
 import { renderTab, cursorPos, timeAt, rangeRects } from './tab-render.js';
 import { pluck, click, makeDemo, encodeWav, SYNTH_PRESETS } from './synth.js';
 import { toMidi } from './midi.js';
+import { buildPrint, fitPreview } from './print.js';
 import { Mixer } from './mixer.js';
 import { loadConfig } from './config.js';
 import { KINDS, autoLabel, setAutoLabels, setUnknownLabel } from './kinds.js';
@@ -37,6 +38,9 @@ function applyConfigDefaults() {
   set('max-fret', c.instrument.frets);
   if (['compact', 'time'].includes(c.layout.spacing)) $('spacing').value = c.layout.spacing;
   set('zoom', c.layout.zoom);
+  if (c.print.orientation === 'landscape') document.querySelector('input[name=orient][value=landscape]').checked = true;
+  if (c.print.paper === 'letter') $('print-paper').value = 'letter';
+  if (c.print.size) $('print-size').value = c.print.size;
   set('grid', +c.rhythm.grid === 16 ? 4 : 2);
   set('beats', c.rhythm.beats_per_bar);
   set('sens', c.detection.onset_sensitivity);
@@ -429,6 +433,47 @@ function openKindMenu(t, anchor) {
     if (!m.contains(e.target)) { m.hidden = true; document.removeEventListener('pointerdown', close); }
   }), 0);
 }
+
+/* ---------- print preview ---------- */
+function openPrint() {
+  if (!state.song) return;
+  pause();
+  document.body.classList.add('print-open');
+  $('print-dialog').hidden = false;
+  updatePrint();
+}
+function closePrint() {
+  document.body.classList.remove('print-open');
+  $('print-dialog').hidden = true;
+  $('print-root').innerHTML = '';
+}
+function updatePrint() {
+  if ($('print-dialog').hidden) return;
+  $('print-size-out').textContent = $('print-size').value + '%';
+  const info = buildPrint($('print-root'), state.song, {
+    orient: document.querySelector('input[name=orient]:checked').value,
+    paper: $('print-paper').value,
+    zoom: +$('print-size').value / 100,
+    spacing: $('spacing').value,
+    marks: state.barMarks,
+    title: state.title,
+    subtitle: state.subBase,
+  });
+  $('print-pages').textContent = `${info.pages} page${info.pages > 1 ? 's' : ''}`;
+  requestAnimationFrame(() => fitPreview($('print-root'), $('print-root').clientWidth));
+}
+$('print-btn').onclick = openPrint;
+// Printing from the browser menu without the preview: build the pages anyway.
+let autoPrint = false;
+window.addEventListener('beforeprint', () => { if (state.song && $('print-dialog').hidden) { autoPrint = true; openPrint(); } });
+window.addEventListener('afterprint', () => { if (autoPrint) { autoPrint = false; closePrint(); } });
+$('print-close').onclick = closePrint;
+$('print-go').onclick = () => window.print();
+document.querySelectorAll('input[name=orient]').forEach((r) => (r.onchange = updatePrint));
+$('print-paper').onchange = updatePrint;
+$('print-size').addEventListener('input', () => { $('print-size-out').textContent = $('print-size').value + '%'; });
+$('print-size').addEventListener('change', updatePrint);
+window.addEventListener('resize', () => { if (!$('print-dialog').hidden) fitPreview($('print-root'), $('print-root').clientWidth); });
 
 /* ---------- bar menu: line breaks, spacing, section names ---------- */
 function openBarMenu(bi, anchor) {
@@ -1037,6 +1082,12 @@ $('zoom').addEventListener('input', () => { $('zoom-out').textContent = $('zoom'
 $('zoom').addEventListener('input', debounce(render, 60));
 
 window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && state.song) {
+    e.preventDefault();
+    if ($('print-dialog').hidden) openPrint(); else window.print();
+    return;
+  }
+  if (!$('print-dialog').hidden) { if (e.key === 'Escape') closePrint(); return; }
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === ' ') { e.preventDefault(); toggle(); }

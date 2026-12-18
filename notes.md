@@ -11,13 +11,13 @@
 - ~~MIDI export~~: Settings → Export.
 - ~~Compact spacing and zoom~~
 - ~~Manual line breaks, spacing and section names~~: tap a bar number.
+- ~~Print preview~~: portrait/landscape, A4/Letter, size; PDF through the print dialog.
 - ~~Use an uploaded recording as a track~~: add it in the Mixer and lock it with 🔒. (Comparing a recording against the tab is still open, below.)
 
 ### Open (roughly quickest first)
 - **Live input:** play along through an audio interface or mic. The input is monitored and mixed with the tracks, and there's a latency setting.
 - **Repeat signs** (section names are done).
 - **Lyrics.**
-- **Print view:** portrait or landscape, with a preview.
 - **Record the live input** while the song plays, in sync with the tab and loop. The take is added as a locked track.
 - **Compare a recording against the tab** (or transcribe it).
 - **Guitar Pro / MusicXML export.**

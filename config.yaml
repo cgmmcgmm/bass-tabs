@@ -14,6 +14,11 @@ layout:
   spacing: compact      # compact = width follows each note's length (no wasted space) | time = proportional to time
   zoom: 100             # horizontal size of the tab, 60..160 (%)
 
+print:
+  orientation: portrait # portrait | landscape
+  paper: a4             # a4 | letter
+  size: 90              # size of the tab on paper, 60..130 (%)
+
 detection:
   onset_sensitivity: 0.3   # 0..1  higher = more new-note starts detected
   min_note_ms: 60           # notes shorter than this are dropped

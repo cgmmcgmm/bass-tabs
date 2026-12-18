@@ -16,6 +16,7 @@
       </label>
       <button class="btn" id="save" hidden title="Save project (settings, edits, loop, mix)">Save</button>
       <button class="btn" id="demo">Demo</button>
+      <button class="btn icon" id="print-btn" title="Print / save as PDF (Ctrl+P)" aria-label="Print">🖨</button>
       <button class="btn icon" id="keys-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">⌨</button>
       <button class="btn icon" id="settings-btn" title="Settings" aria-label="Settings">⚙</button>
     </div>
@@ -202,6 +203,24 @@
     </div>
   </section>
 
+  <div id="print-dialog" class="print-dialog" hidden role="dialog" aria-label="Print preview">
+    <div class="print-bar">
+      <b>Print</b>
+      <div class="seg" role="radiogroup" aria-label="Orientation">
+        <label><input type="radio" name="orient" value="portrait" checked><span>Portrait</span></label>
+        <label><input type="radio" name="orient" value="landscape"><span>Landscape</span></label>
+      </div>
+      <select id="print-paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option></select>
+      <label class="psize">Size <input type="range" id="print-size" min="60" max="130" step="5" value="90"><output id="print-size-out">90%</output></label>
+      <span class="muted small" id="print-pages"></span>
+      <span class="spacer"></span>
+      <button class="btn primary sm" id="print-go">Print…</button>
+      <button class="btn sm" id="print-close">Close</button>
+    </div>
+    <p class="print-tip muted small">Tip: choose “Save as PDF” in the print dialog to get a PDF.</p>
+  </div>
+  <div id="print-root" class="print-root"></div>
+
   <div id="toast" class="toast" hidden role="status"></div>
   <div id="kind-menu" class="kind-menu" hidden></div>
   <div id="bar-menu" class="bar-menu" hidden>
@@ -259,6 +278,7 @@
       <span class="kk"><kbd>J</kbd></span><span>Merge with previous note</span>
       <span class="kk"><kbd>Del</kbd></span><span>Delete note</span>
       <h5>General</h5>
+      <span class="kk"><kbd>Ctrl</kbd> <kbd>P</kbd></span><span>Print preview (again to print)</span>
       <span class="kk"><kbd>?</kbd></span><span>Show / hide this list</span>
       <span class="kk"><kbd>Esc</kbd></span><span>Close panels, deselect</span>
     </div>

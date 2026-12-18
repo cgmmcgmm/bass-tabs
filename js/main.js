@@ -46,7 +46,7 @@ function applyConfigDefaults() {
   if (c.print.paper === 'letter') $('print-paper').value = 'letter';
   if (c.print.spacing) $('print-space').value = c.print.spacing;
   if (c.print.vertical_space != null && c.print.vertical_space !== '') $('print-vspace').value = c.print.vertical_space;
-  if (+c.print.lines_per_page > 0) $('print-lpp').value = Math.min(20, +c.print.lines_per_page);
+  if (+c.print.lines_per_page > 0) $('print-lpp').value = String(Math.min(20, +c.print.lines_per_page));
   set('grid', +c.rhythm.grid === 16 ? 4 : 2);
   set('beats', c.rhythm.beats_per_bar);
   set('sens', c.detection.onset_sensitivity);
@@ -504,7 +504,6 @@ function closePrint() {
 function updatePrint() {
   if ($('print-dialog').hidden) return;
   const lpp = +$('print-lpp').value;
-  $('print-lpp-out').textContent = lpp ? String(lpp) : 'Auto';
   $('print-vspace').disabled = !!lpp;
   $('print-vspace-out').textContent = $('print-vspace').value + '%';
   $('print-space-out').textContent = $('print-space').value + '%';
@@ -522,6 +521,7 @@ function updatePrint() {
     subtitle: state.subBase,
   });
   $('print-pages').textContent = `${info.pages} page${info.pages > 1 ? 's' : ''}`;
+  if (!lpp) state.autoLpp = info.linesOnFirstPage;
   if (lpp) $('print-vspace-out').textContent = Math.max(0, Math.round(info.vspace * 100)) + '%'; // chosen to fill the page
   requestAnimationFrame(() => fitPreview($('print-root'), $('print-root').clientWidth));
 }
@@ -538,12 +538,16 @@ for (const id of ['print-vspace', 'print-space']) {
   $(id).addEventListener('input', () => { $(id + '-out').textContent = $(id).value + '%'; });
   $(id).addEventListener('change', updatePrint);
 }
+// − / +: from Auto, start at the number of lines Auto fits now; − below 1 goes back to Auto.
 const stepLpp = (d) => {
-  const v = Math.max(0, Math.min(20, +$('print-lpp').value + d)); // 0 = Auto
-  $('print-lpp').value = v; updatePrint();
+  const cur = +$('print-lpp').value || state.autoLpp || 6;
+  const v = +$('print-lpp').value ? cur + d : cur + (d > 0 ? 1 : -1);
+  $('print-lpp').value = String(Math.max(0, Math.min(20, v))); // 0 = Auto
+  updatePrint();
 };
 $('print-lpp-down').onclick = () => stepLpp(-1);
-$('print-lpp-up').onclick = () => stepLpp(+$('print-lpp').value ? 1 : 6); // from Auto, start at 6
+$('print-lpp-up').onclick = () => stepLpp(1);
+$('print-lpp').onchange = updatePrint;
 window.addEventListener('resize', () => { if (!$('print-dialog').hidden) fitPreview($('print-root'), $('print-root').clientWidth); });
 
 /* ---------- lyrics ---------- */

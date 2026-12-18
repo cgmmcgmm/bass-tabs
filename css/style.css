@@ -332,3 +332,5 @@ body.print-open .print-root { display: block; position: fixed; z-index: 71; left
 
 .ly-step-l { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .ly-step-l select { font: inherit; font-size: 12px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+
+.print-bar select.lpp { min-width: 64px; font-weight: 700; text-align: center; }

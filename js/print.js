@@ -93,7 +93,7 @@ export function buildPrint(root, song, o) {
   styleEl.textContent = `@page { size: ${size}; margin: 0; }`;
   // vertical space actually used (for showing it when Lines per page decides it)
   const usedGap = pages[0] ? (pages[0].pitch - rowH0) / 18 : 0;
-  return { pages: pages.length, wmm, hmm, scale, vspace: usedGap };
+  return { pages: pages.length, wmm, hmm, scale, vspace: usedGap, linesOnFirstPage: pages[0] ? pages[0].rows.length : 0 };
 }
 
 /** Scale the sheets so they fit the preview area's width. */

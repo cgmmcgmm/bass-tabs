@@ -16,6 +16,7 @@ const G = {
   rowGap: 18,
   padL: 16, padR: 12,
   left: 34,        // room for string names
+  sectionGap: 26,  // extra space before a bar marked 'space before'
 };
 
 export function renderTab(svgHost, song, opts = {}) {
@@ -30,13 +31,22 @@ export function renderTab(svgHost, song, opts = {}) {
   const grids = song.bars.map((bar) => barGrid(bar, song, opts.spacing || 'compact', zoom));
   const barW = grids.map((g) => G.padL + G.padR + g.content);
 
-  // Pack rows, then justify.
+  // Pack rows (honouring manual line breaks), then justify.
+  // marks[i] = { br: new line before bar i, gap: space before bar i, label: section name }
+  const marks = opts.marks || {};
+  const gapBefore = (i, first) => (!first && marks[i]?.gap ? G.sectionGap : 0);
   const avail = width - G.left - 8;
   const rows = [];
+  const manualEnd = new Set();   // rows that end because the next bar starts a new line
   let cur = [], curW = 0;
   barW.forEach((w, i) => {
-    if (cur.length && curW + w > avail) { rows.push(cur); cur = []; curW = 0; }
-    cur.push(i); curW += w;
+    const forced = cur.length && marks[i]?.br;
+    if (forced || (cur.length && curW + gapBefore(i, false) + w > avail)) {
+      if (forced) manualEnd.add(rows.length);
+      rows.push(cur); cur = []; curW = 0;
+    }
+    curW += gapBefore(i, !cur.length) + w;
+    cur.push(i);
   });
   if (cur.length) rows.push(cur);
 
@@ -55,8 +65,9 @@ export function renderTab(svgHost, song, opts = {}) {
 
   rows.forEach((ids, r) => {
     const total = ids.reduce((s, i) => s + barW[i], 0);
-    const isLast = r === rows.length - 1;
-    const scale = isLast && total < avail * 0.75 ? 1 : avail / total;
+    const gaps = ids.reduce((s, i, k) => s + gapBefore(i, k === 0), 0);
+    const short = r === rows.length - 1 || manualEnd.has(r); // last row, or ended by a manual line break
+    const scale = short && total + gaps < avail * 0.75 ? 1 : (avail - gaps) / total;
     const y0 = r * rowH + G.top;
     layout.rows.push({ y: r * rowH, yStaff: y0, h: rowH });
 
@@ -69,6 +80,7 @@ export function renderTab(svgHost, song, opts = {}) {
 
     let x = G.left;
     ids.forEach((bi, k) => {
+      x += gapBefore(bi, k === 0);
       const w = barW[bi] * scale;
       const bar = song.bars[bi];
       const k2 = (w - G.padL - G.padR) / grids[bi].content;
@@ -91,7 +103,17 @@ export function renderTab(svgHost, song, opts = {}) {
         el('line', { x1: x + w, x2: x + w, y1: y0, y2: y0 + staffH, class: end ? 'bar-line end' : 'bar-line' }, layers.staff);
         if (end) el('line', { x1: x + w - 4, x2: x + w - 4, y1: y0, y2: y0 + staffH, class: 'bar-line' }, layers.staff);
       }
-      el('text', { x: x + 3, y: y0 - 8, class: 'bar-num' }, layers.staff).textContent = bi + 1;
+      const mk = marks[bi] || {};
+      if (bi > 0 && (mk.br || mk.gap || mk.label)) {
+        // section start: double bar line
+        el('line', { x1: x + 3, x2: x + 3, y1: y0, y2: y0 + staffH, class: 'bar-line' }, layers.staff);
+      }
+      el('text', { x: x + 3, y: y0 - 8, class: 'bar-num' + (mk.br || mk.gap || mk.label ? ' marked' : '') }, layers.staff).textContent = bi + 1;
+      el('rect', { x: x - 2, y: y0 - 21, width: 24, height: 17, class: 'bar-hit', 'data-bar': bi }, layers.cursor)
+        .appendChild(el('title')).textContent = `Bar ${bi + 1}: tap for line break / spacing / section name`;
+      if (mk.label) {
+        el('text', { x: x + (bi === 0 ? 0 : 3), y: y0 - 22, class: 'section-label' }, layers.staff).textContent = mk.label;
+      }
       if (bi === 0) {
         const t = el('text', { x: x + 26, y: y0 - 8, class: 'tempo' }, layers.staff);
         el('tspan', { class: 'q' }, t).textContent = '♩';

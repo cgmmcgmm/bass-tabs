@@ -22,6 +22,7 @@ const state = {
   selected: null, loop: null, loopOn: false, metro: false, countIn: false,
   speed: 1, playing: false, countingIn: false,
   tabTrack: null, // id of the track the tab is transcribed from
+  barMarks: {},   // bar index -> { br, gap, label }: manual line breaks / spacing / section names
 };
 
 /* ---------- settings ---------- */
@@ -120,6 +121,7 @@ async function newProject(files) {
   mixer.clear();
   state.feat = null; state.seg = null; state.song = null;
   state.loop = null; state.loopOn = false; state.selected = null; mixer.setLoop(null);
+  state.barMarks = {};
   setTranspose(0);
   if (CONFIG.instrument.tuning !== 'auto' && TUNINGS[CONFIG.instrument.tuning]) $('tuning').dataset.auto = 'no';
   else $('tuning').dataset.auto = '';
@@ -168,6 +170,7 @@ function projectData() {
     tabTrack: tab?.name || null,
     settings: Object.fromEntries(SETTING_IDS.map((id) => [id, $(id).value])),
     tuningManual: $('tuning').dataset.auto === 'no',
+    barMarks: Object.keys(state.barMarks).length ? state.barMarks : undefined,
     speed: state.speed, transpose: state.transpose || 0, metro: state.metro, countIn: state.countIn,
     loop: state.loop ? { a: state.loop.a, b: state.loop.b, on: state.loopOn } : null,
     notes: state.seg ? state.seg.notes.map((n) => ({
@@ -221,6 +224,7 @@ async function loadProject(proj, files, fallbackTitle) {
   for (const [id, v] of Object.entries(proj.settings || {})) if ($(id)) { $(id).value = v; $(id).dispatchEvent(new Event('input')); }
   $('tuning').dataset.auto = proj.tuningManual ? 'no' : '';
   state.title = proj.title || fallbackTitle;
+  state.barMarks = proj.barMarks || {};
   setSpeed(proj.speed || 1);
   state.transpose = 0; setTranspose(proj.transpose || 0);
   state.metro = !!proj.metro; $('metro').classList.toggle('on', state.metro);
@@ -426,6 +430,39 @@ function openKindMenu(t, anchor) {
   }), 0);
 }
 
+/* ---------- bar menu: line breaks, spacing, section names ---------- */
+function openBarMenu(bi, anchor) {
+  const m = $('bar-menu');
+  const mk = state.barMarks[bi] || {};
+  $('bar-menu-title').textContent = `Bar ${bi + 1}`;
+  $('bar-br').classList.toggle('on', !!mk.br);
+  $('bar-gap').classList.toggle('on', !!mk.gap);
+  $('bar-br').hidden = $('bar-gap').hidden = bi === 0;
+  $('bar-label').value = mk.label || '';
+  const set = (patch) => {
+    const next = { ...(state.barMarks[bi] || {}), ...patch };
+    if (!next.br) delete next.br;
+    if (!next.gap) delete next.gap;
+    if (!next.label) delete next.label;
+    if (Object.keys(next).length) state.barMarks[bi] = next; else delete state.barMarks[bi];
+    $('bar-br').classList.toggle('on', !!next.br);
+    $('bar-gap').classList.toggle('on', !!next.gap);
+    render();
+  };
+  $('bar-br').onclick = () => set({ br: !(state.barMarks[bi] || {}).br });
+  $('bar-gap').onclick = () => set({ gap: !(state.barMarks[bi] || {}).gap });
+  $('bar-label').oninput = debounce(() => set({ label: $('bar-label').value.trim() }), 250);
+  $('bar-label').onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { set({ label: $('bar-label').value.trim() }); m.hidden = true; } };
+  const r = anchor.getBoundingClientRect();
+  m.hidden = false;
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.min(r.bottom + 6, window.innerHeight - m.offsetHeight - 90) + 'px';
+  setTimeout(() => document.addEventListener('pointerdown', function close(e) {
+    if (!m.contains(e.target)) { m.hidden = true; document.removeEventListener('pointerdown', close); }
+  }), 0);
+}
+window.addEventListener('scroll', () => { $('bar-menu').hidden = true; }, { passive: true });
+
 let toastTimer;
 function toast(msg) {
   const el = $('toast');
@@ -502,7 +539,7 @@ function rearrange() {
 function render() {
   if (!state.song) return;
   const host = $('tab-host');
-  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100 });
+  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100, marks: state.barMarks });
   applyLoopHighlight();
   if (state.selected != null) selectNote(state.selected, false);
   updateCursor(true);
@@ -793,6 +830,8 @@ window.addEventListener('pointercancel', () => { drag = null; }); // browser too
 
 $('tab-host').addEventListener('pointerdown', (e) => {
   if (!state.layout || e.button !== 0) return;
+  const barHit = e.target.closest('.bar-hit');
+  if (barHit) { e.preventDefault(); openBarMenu(+barHit.dataset.bar, barHit); return; }
   const [x, y] = svgPoint(e);
   const hit = timeAt(state.layout, state.song, x, y);
   const noteEl = e.target.closest('.note');

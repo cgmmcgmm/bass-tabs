@@ -253,3 +253,15 @@ kbd { display: inline-block; min-width: 22px; text-align: center; padding: 2px 6
 
 .synth-preset { font: inherit; font-size: 12px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--border);
   background: var(--bg); color: var(--text); max-width: 150px; }
+
+.bar-hit { fill: transparent; cursor: pointer; pointer-events: all; }
+.bar-hit:hover { fill: var(--loop); }
+.bar-num.marked { fill: var(--accent-2); }
+.section-label { fill: var(--text); font: italic 600 13px Georgia, 'Times New Roman', serif; }
+.bar-menu { position: fixed; z-index: 60; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow); padding: 10px; display: grid; gap: 6px; width: 250px; }
+.bm-opt { text-align: left; border: 1px solid var(--border); background: var(--btn); color: var(--text); font: inherit; font-weight: 600;
+  padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.bm-opt.on { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+.bm-label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.bm-label input { font: inherit; font-size: 14px; color: var(--text); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); }

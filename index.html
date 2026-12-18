@@ -46,7 +46,7 @@
       <div class="song-head">
         <h2><span id="song-title">Untitled</span> <span class="muted">Bass Tab</span></h2>
         <div class="song-sub" id="song-sub"></div>
-        <div class="hint">Click to move the cursor · <span id="hint-drag">drag to set a loop (or use In / Out)</span> · click a note to edit it</div>
+        <div class="hint">Click to move the cursor · <span id="hint-drag">drag to set a loop (or use In / Out)</span> · click a note to edit it · tap a bar number for line breaks &amp; section names</div>
       </div>
       <div id="tab-host" class="tab-host"></div>
     </section>
@@ -204,6 +204,12 @@
 
   <div id="toast" class="toast" hidden role="status"></div>
   <div id="kind-menu" class="kind-menu" hidden></div>
+  <div id="bar-menu" class="bar-menu" hidden>
+    <b id="bar-menu-title">Bar</b>
+    <button class="bm-opt" id="bar-br">↵ Start a new line here</button>
+    <button class="bm-opt" id="bar-gap">⇥ Add space before this bar</button>
+    <label class="bm-label">Section name <input type="text" id="bar-label" placeholder="e.g. Chorus" maxlength="40" spellcheck="false"></label>
+  </div>
 
   <dialog id="missing" class="dlg">
     <h3>Find the project's audio</h3>

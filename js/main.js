@@ -3,6 +3,7 @@ import { renderTab, cursorPos, timeAt, rangeRects } from './tab-render.js';
 import { pluck, click, makeDemo, encodeWav, SYNTH_PRESETS } from './synth.js';
 import { toMidi } from './midi.js';
 import { buildPrint, fitPreview } from './print.js';
+import { folderKey, rememberFolder, recallFolder, folderPermission, filesFromFolder } from './folders.js';
 import { Mixer } from './mixer.js';
 import { loadConfig } from './config.js';
 import { KINDS, autoLabel, setAutoLabels, setUnknownLabel } from './kinds.js';
@@ -90,12 +91,17 @@ const guessBass = (tracks) => {
 };
 
 /** Entry point for files from the picker, drag & drop or a folder. */
-async function openFiles(fileList, { add = false } = {}) {
+async function openFiles(fileList, { add = false, handles = null } = {}) {
   const files = [...fileList];
   const project = files.find((f) => PROJECT_RE.test(f.name));
   const audioFiles = files.filter((f) => f !== project && (AUDIO_RE.test(f.name) || f.type.startsWith('audio/')));
+  if (handles) { // remember where things came from, so pickers can open there next time
+    for (const h of handles) if (AUDIO_RE.test(h.name)) state.audioHandle = h;
+    const ph = handles.find((h) => PROJECT_RE.test(h.name));
+    if (ph) state.projectHandle = ph;
+  }
   try {
-    if (project) return await loadProject(JSON.parse(await project.text()), audioFiles, baseName(baseName(project.name)));
+    if (project) return await loadProject(JSON.parse(await project.text()), audioFiles, baseName(baseName(project.name)), project.name);
     if (!audioFiles.length) {
       if (files.length) alert('No audio files found. Choose WAV, MP3, M4A (or a saved .basstab project).');
       return;
@@ -190,8 +196,14 @@ async function saveProject() {
   const blob = new Blob([JSON.stringify(projectData(), null, 1)], { type: 'application/json' });
   if (window.showSaveFilePicker) {
     try {
-      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Bass Tabs project', accept: { 'application/json': ['.basstab'] } }] });
+      const startIn = state.projectHandle || state.audioHandle || state.projectDir;
+      const h = await window.showSaveFilePicker({
+        suggestedName: name, id: 'bass-tabs-save', ...(startIn ? { startIn } : {}),
+        types: [{ description: 'Bass Tabs project', accept: { 'application/json': ['.basstab'] } }],
+      });
       const w = await h.createWritable(); await w.write(blob); await w.close();
+      state.projectHandle = h;
+      if (state.projectDir) rememberFolder(folderKey(h.name), state.projectDir);
       toast('Project saved. Keep it in the same folder as the audio files.');
       return;
     } catch (e) { if (e.name === 'AbortError') return; }
@@ -202,7 +214,7 @@ async function saveProject() {
   toast('Project downloaded. Move it next to the audio files to reopen them together.');
 }
 
-async function loadProject(proj, files, fallbackTitle) {
+async function loadProject(proj, files, fallbackTitle, projectFileName = '') {
   if (proj.app !== 'bass-tabs') throw new Error('That file is not a Bass Tabs project.');
   pause();
   showView('progress');
@@ -210,10 +222,23 @@ async function loadProject(proj, files, fallbackTitle) {
   const byName = new Map(files.map((f) => [f.name.toLowerCase(), f]));
   const wanted = proj.tracks.map((t) => ({ t, f: byName.get(t.name.toLowerCase()) }));
   let missing = wanted.filter((w) => !w.f).map((w) => w.t.name);
+  const key = folderKey(projectFileName);
+  const fill = (found) => {
+    for (const f of found) {
+      const w = wanted.find((x) => !x.f && x.t.name.toLowerCase() === f.name.toLowerCase());
+      if (w) w.f = f;
+    }
+    missing = wanted.filter((w) => !w.f).map((w) => w.t.name);
+  };
+  // 1) the folder this project's audio was found in last time (if the browser still allows it)
+  const known = missing.length ? await recallFolder(key) : null;
+  if (known && (await folderPermission(known)) === 'granted') {
+    try { fill(await filesFromFolder(known, missing)); state.projectDir = known; } catch (e) { console.warn(e); }
+  }
   if (missing.length) {
     showView(state.song ? 'song' : 'empty');
     const remotes = Object.fromEntries(proj.tracks.filter((t) => t.remote).map((t) => [t.name, t.remote]));
-    const extra = await askForMissing(missing, remotes);
+    const extra = await askForMissing(missing, remotes, { key, known });
     for (const f of extra) {
       const w = wanted.find((x) => !x.f && x.t.name.toLowerCase() === f.name.toLowerCase());
       if (w) w.f = f;
@@ -250,14 +275,28 @@ async function loadProject(proj, files, fallbackTitle) {
 }
 
 /** Ask the user to locate a project's audio files. Resolves to File[] (possibly empty). */
-function askForMissing(names, remotes = {}) {
+function askForMissing(names, remotes = {}, { key = '', known = null } = {}) {
   const dlg = $('missing');
   $('missing-list').innerHTML = names.map((n) => `<li>${n.replace(/</g, '&lt;')}</li>`).join('');
-  $('missing-folder').hidden = !window.showDirectoryPicker;
+  const fsa = !!window.showDirectoryPicker;
+  const startIn = known || state.projectHandle || state.audioHandle;
+  $('missing-folder').hidden = !fsa;
+  $('missing-folder').textContent = state.projectHandle ? "Open the project's folder…" : 'Look in a folder…';
+  $('missing-known').hidden = !(fsa && known);
+  if (known) $('missing-known').textContent = `Use folder “${known.name}”`;
+  $('missing-hint').hidden = !fsa;
   const fromHelper = names.filter((n) => remotes[n]);
   $('missing-helper').hidden = !(helper.url && fromHelper.length);
   return new Promise((resolve) => {
     const done = (files) => { dlg.close(); resolve(files); };
+    const fromDir = async (dir) => {
+      const found = await filesFromFolder(dir, names);
+      if (found.length) { rememberFolder(key, dir); state.projectDir = dir; } // next time: automatic
+      return found;
+    };
+    $('missing-known').onclick = async () => {
+      if ((await folderPermission(known, true)) === 'granted') done(await fromDir(known));
+    };
     $('missing-helper').onclick = async () => {
       $('missing-helper').textContent = 'Fetching…';
       const files = [];
@@ -269,12 +308,18 @@ function askForMissing(names, remotes = {}) {
       done(files);
     };
     $('missing-files').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; done(f); };
+    $('missing-files').closest('label').onclick = window.showOpenFilePicker ? async (e) => {
+      e.preventDefault();
+      try {
+        const hs = await window.showOpenFilePicker({ multiple: true, id: 'bass-tabs-open', ...(startIn ? { startIn } : {}) });
+        done(await Promise.all(hs.map((h) => h.getFile())));
+      } catch (err) { if (err.name !== 'AbortError') alert(err.message); }
+    } : null;
     $('missing-folder').onclick = async () => {
       try {
-        const dir = await window.showDirectoryPicker();
-        const want = new Set(names.map((n) => n.toLowerCase()));
-        const found = [];
-        for await (const h of dir.values()) if (h.kind === 'file' && want.has(h.name.toLowerCase())) found.push(await h.getFile());
+        const dir = await window.showDirectoryPicker({ id: 'bass-tabs-folder', ...(startIn ? { startIn } : {}) });
+        const found = await fromDir(dir);
+        if (!found.length) { alert(`None of the files were in “${dir.name}”.`); return; }
         done(found);
       } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
     };
@@ -1004,6 +1049,23 @@ $('copy-txt').onclick = async () => {
 
 /* ---------- wiring ---------- */
 const pick = (id, opts) => $(id).addEventListener('change', (e) => { openFiles(e.target.files, opts); e.target.value = ''; });
+// Chrome/Edge: use the newer picker. It opens where you were last time (or in the current
+// project's folder) and tells us which file is the project, so its audio can be found later.
+async function pickWithHandles(opts) {
+  try {
+    const handles = await window.showOpenFilePicker({
+      multiple: true, id: 'bass-tabs-open',
+      ...(state.projectHandle || state.audioHandle ? { startIn: state.projectHandle || state.audioHandle } : {}),
+    });
+    const files = await Promise.all(handles.map((h) => h.getFile()));
+    openFiles(files, { ...opts, handles });
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
+}
+if (window.showOpenFilePicker) {
+  for (const [id, opts] of [['file', {}], ['file2', {}], ['add-file', { add: true }]]) {
+    $(id).closest('label').addEventListener('click', (e) => { e.preventDefault(); pickWithHandles(opts); });
+  }
+}
 pick('file'); pick('file2'); pick('add-file', { add: true });
 $('save').onclick = saveProject;
 function toggleKeys() { $('keys').hidden = !$('keys').hidden; }

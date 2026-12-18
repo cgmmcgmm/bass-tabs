@@ -234,10 +234,12 @@
     <h3>Find the project's audio</h3>
     <p>These files weren't selected:</p>
     <ul id="missing-list"></ul>
+    <p id="missing-hint" class="small muted" hidden>Pick the folder once and the app will remember it for this project.</p>
     <div class="inline">
-      <label class="btn primary sm"><input type="file" id="missing-files" multiple hidden>Choose files…</label>
+      <button class="btn primary sm" id="missing-known" hidden>Use folder</button>
+      <button class="btn primary sm" id="missing-folder" hidden>Look in a folder…</button>
+      <label class="btn sm"><input type="file" id="missing-files" multiple hidden>Choose files…</label>
       <button class="btn sm" id="missing-helper" hidden>Get stems from the helper</button>
-      <button class="btn sm" id="missing-folder" hidden title="Only the files listed above are loaded">Look in a folder…</button>
       <button class="btn sm" id="missing-skip">Skip</button>
     </div>
   </dialog>

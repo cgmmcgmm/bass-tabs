@@ -35,7 +35,15 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
   - The speed, loop, metronome and count-in state.
   - All note edits.
 
-  Audio isn't embedded. Keep the project file in the same folder as the audio files. To reopen, choose the `.basstab` together with its audio files (multi-select), Tracks are matched by file name. If some are missing, you're asked to locate them: choose the files, or (Chrome/Edge on desktop) **Look in a folder**, which loads only the listed files.
+  Audio isn't embedded. Keep the project file in the same folder as the audio files. To reopen, choose the `.basstab` together with its audio files (multi-select), Tracks are matched by file name.
+
+  On Chrome or Edge on a computer you can open just the `.basstab` file:
+  - The first time, the app asks for the project's folder. The folder picker already opens there, so you only click "Select folder".
+  - It loads only the files the project lists, and remembers the folder.
+  - After that, opening the project loads its audio automatically; at most the browser asks "Allow?" once.
+  - Save also opens in the audio's folder.
+
+  Other browsers (Safari, Firefox, iPhone) can't look in folders. There, choose the project together with its audio files, or pick them when asked.
 - **Transpose**: the **Key** control (−12…+12 semitones) shifts the audio, the tab and the synth, independently of speed. Tracks with 🔒 in the Mixer keep their original pitch (for example your own recordings).
 - **Layout**:
   - Compact or by-time note spacing, and zoom (Settings → Layout).

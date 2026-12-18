@@ -34,6 +34,8 @@ function applyConfigDefaults() {
   if (c.instrument.tuning !== 'auto' && TUNINGS[c.instrument.tuning]) { $('tuning').value = c.instrument.tuning; $('tuning').dataset.auto = 'no'; }
   else $('tuning').dataset.auto = '';
   set('max-fret', c.instrument.frets);
+  if (['compact', 'time'].includes(c.layout.spacing)) $('spacing').value = c.layout.spacing;
+  set('zoom', c.layout.zoom);
   set('grid', +c.rhythm.grid === 16 ? 4 : 2);
   set('beats', c.rhythm.beats_per_bar);
   set('sens', c.detection.onset_sensitivity);
@@ -156,7 +158,7 @@ async function transcribeTrack(id, buffer, { tempo = false, tuning = false, note
 }
 
 /* ---------- projects ---------- */
-const SETTING_IDS = ['synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
+const SETTING_IDS = ['spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
 
 function projectData() {
   const tab = mixer.tracks.find((t) => t.id === state.tabTrack);
@@ -500,7 +502,7 @@ function rearrange() {
 function render() {
   if (!state.song) return;
   const host = $('tab-host');
-  state.layout = renderTab(host, state.song, { width: host.clientWidth });
+  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100 });
   applyLoopHighlight();
   if (state.selected != null) selectNote(state.selected, false);
   updateCursor(true);
@@ -991,6 +993,9 @@ $('beat-prev').onclick = () => shiftBeat(-1);
 $('beat-next').onclick = () => shiftBeat(1);
 
 window.addEventListener('resize', debounce(render, 120));
+$('spacing').addEventListener('change', render);
+$('zoom').addEventListener('input', () => { $('zoom-out').textContent = $('zoom').value + '%'; });
+$('zoom').addEventListener('input', debounce(render, 60));
 
 window.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;

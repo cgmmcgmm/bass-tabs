@@ -10,6 +10,10 @@ rhythm:
   grid: 8               # shortest note the tab snaps to: 8 = 8th notes, 16 = 16th notes
   beats_per_bar: 4      # 2..7 (x/4 time)
 
+layout:
+  spacing: compact      # compact = width follows each note's length (no wasted space) | time = proportional to time
+  zoom: 100             # horizontal size of the tab, 60..160 (%)
+
 detection:
   onset_sensitivity: 0.3   # 0..1  higher = more new-note starts detected
   min_note_ms: 60           # notes shorter than this are dropped

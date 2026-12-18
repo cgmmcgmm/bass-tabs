@@ -25,15 +25,10 @@ export function renderTab(svgHost, song, opts = {}) {
   const rowH = G.top + staffH + G.rhythm + G.rowGap;
   const upS = 4 / song.grid;
 
-  // Bar widths from densest spacing.
-  const barW = song.bars.map((bar) => {
-    const notes = bar.events;
-    let minGap = song.spb;
-    for (let i = 1; i < notes.length; i++) minGap = Math.min(minGap, notes[i].slot - notes[i - 1].slot);
-    if (notes.length) minGap = Math.min(minGap, song.spb - notes[notes.length - 1].slot);
-    const slotW = Math.min(30, Math.max(8, 30 / Math.max(1, minGap)));
-    return Math.max(130, G.padL + G.padR + song.spb * slotW);
-  });
+  // Where each grid slot sits inside each bar (before stretching rows to the page width).
+  const zoom = Math.max(0.4, Math.min(3, opts.zoom || 1));
+  const grids = song.bars.map((bar) => barGrid(bar, song, opts.spacing || 'compact', zoom));
+  const barW = grids.map((g) => G.padL + G.padR + g.content);
 
   // Pack rows, then justify.
   const avail = width - G.left - 8;
@@ -76,8 +71,9 @@ export function renderTab(svgHost, song, opts = {}) {
     ids.forEach((bi, k) => {
       const w = barW[bi] * scale;
       const bar = song.bars[bi];
-      const slotW = (w - G.padL - G.padR) / song.spb;
-      const B = { index: bi, x, y: y0, w, slotW, row: r, start: bar.start, end: bar.end };
+      const k2 = (w - G.padL - G.padR) / grids[bi].content;
+      const xs = grids[bi].xs.map((v) => v * k2);   // slot boundary -> x offset after padL
+      const B = { index: bi, x, y: y0, w, xs, row: r, start: bar.start, end: bar.end };
       layout.bars.push(B);
 
       // highlight rect (loop / current)
@@ -107,7 +103,7 @@ export function renderTab(svgHost, song, opts = {}) {
       const beamY = stemTop + 24;
       const beatGroups = new Map();
       for (const e of bar.events) {
-        const ex = x + G.padL + e.slot * slotW;
+        const ex = x + G.padL + xs[e.slot];
         if (e.type === 'rest') { drawRest(layers.notes, ex, y0, staffH, e.units); continue; }
         const nt = e.note;
         const y = y0 + (nStr - 1 - nt.string) * G.gap;
@@ -187,21 +183,73 @@ function drawRest(g, x, y0, staffH, units) {
   }
 }
 
+/**
+ * Slot positions inside one bar.
+ * 'compact': each note/rest gets a width from its own length (log scale), so a bar
+ *            with one whole note is narrow and busy bars get the room.
+ * 'time':    positions are proportional to time (beat 3 is always halfway).
+ * Returns { xs: offsets for slot boundaries 0..spb, content: total width }.
+ */
+function barGrid(bar, song, mode, zoom) {
+  const spb = song.spb, upS = 4 / song.grid;
+  const xs = new Array(spb + 1).fill(0);
+  if (mode === 'time') {
+    let minGap = spb;
+    const ev = bar.events;
+    for (let i = 1; i < ev.length; i++) minGap = Math.min(minGap, ev[i].slot - ev[i - 1].slot);
+    if (ev.length) minGap = Math.min(minGap, spb - ev[ev.length - 1].slot);
+    let slotW = Math.min(30, Math.max(8, 30 / Math.max(1, minGap))) * zoom;
+    slotW = Math.max(slotW, (130 * zoom - G.padL - G.padR) / spb);
+    for (let s = 0; s <= spb; s++) xs[s] = s * slotW;
+    return { xs, content: spb * slotW };
+  }
+  const starts = bar.events.map((e) => e.slot).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  if (starts[0] !== 0) starts.unshift(0);
+  let pos = 0;
+  starts.forEach((a, i) => {
+    const b = i + 1 < starts.length ? starts[i + 1] : spb;
+    const ev = bar.events.find((e) => e.slot === a);
+    const len16 = Math.max(1, (b - a) * upS);
+    let w = (24 + 8 * Math.log2(len16)) * zoom;          // 16th 24px ... whole 56px (at 100%)
+    if (ev?.note) w += (String(ev.note.fret).length - 1) * 5 * zoom + (ev.note.legato ? 8 : 0);
+    for (let s = a; s <= b; s++) xs[s] = pos + (w * (s - a)) / (b - a);
+    pos += w;
+  });
+  return { xs, content: Math.max(pos, 30 * zoom) };
+}
+
+/** x of a (fractional) grid slot inside bar B. */
+function xAt(B, slot) {
+  const i = Math.max(0, Math.min(B.xs.length - 2, Math.floor(slot)));
+  const f = Math.max(0, Math.min(1, slot - i));
+  return B.x + G.padL + B.xs[i] + (B.xs[i + 1] - B.xs[i]) * f;
+}
+/** Inverse of xAt. */
+function slotAt(B, px) {
+  const off = px - B.x - G.padL;
+  for (let i = 0; i < B.xs.length - 1; i++) {
+    if (off < B.xs[i + 1] || i === B.xs.length - 2) {
+      const span = B.xs[i + 1] - B.xs[i] || 1;
+      return Math.max(0, Math.min(B.xs.length - 1.001, i + (off - B.xs[i]) / span));
+    }
+  }
+  return 0;
+}
+
 /** Map playback time -> {x, y, bar} using quantized grid. */
 export function cursorPos(layout, song, t) {
   const q = (t - song.offset) / song.slotDur;
   const bi = Math.floor(q / song.spb);
   const B = layout.bars[bi] ? layout.bars.find((b) => b.index === bi) : null;
   if (!B) return null;
-  const within = q - bi * song.spb;
-  return { x: B.x + G.padL + within * B.slotW, y: B.y, bar: bi, B };
+  return { x: xAt(B, q - bi * song.spb), y: B.y, bar: bi, B };
 }
 
 /** Map an x/y click to a time. */
 export function timeAt(layout, song, px, py) {
   const B = layout.bars.find((b) => px >= b.x && px < b.x + b.w && py >= b.y - G.top && py < b.y - G.top + layout.rowH);
   if (!B) return null;
-  const slot = Math.max(0, Math.min(song.spb - 0.001, (px - B.x - G.padL) / B.slotW));
+  const slot = Math.min(song.spb - 0.001, slotAt(B, px));
   return { t: song.offset + (B.index * song.spb + slot) * song.slotDur, bar: B.index };
 }
 
@@ -210,8 +258,8 @@ export function rangeRects(layout, song, a, b) {
   const out = [];
   for (const B of layout.bars) {
     if (b <= B.start || a >= B.end) continue;
-    const xa = a <= B.start ? B.x : B.x + G.padL + ((a - B.start) / song.slotDur) * B.slotW;
-    const xb = b >= B.end ? B.x + B.w : B.x + G.padL + ((b - B.start) / song.slotDur) * B.slotW;
+    const xa = a <= B.start ? B.x : xAt(B, (a - B.start) / song.slotDur);
+    const xb = b >= B.end ? B.x + B.w : xAt(B, (b - B.start) / song.slotDur);
     out.push({ x: xa, y: B.y - 22, width: Math.max(1, xb - xa), height: layout.staffH + 22 + 36 });
   }
   return out;

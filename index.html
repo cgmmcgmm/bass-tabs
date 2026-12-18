@@ -75,6 +75,18 @@
     <label>Tuning <select id="tuning"></select></label>
     <label>Frets <input type="number" id="max-fret" min="12" max="24" value="20"></label>
 
+    <h4>Layout</h4>
+    <label>Note spacing
+      <select id="spacing">
+        <option value="compact">Compact (width follows each note's length)</option>
+        <option value="time">By time (beats evenly spaced)</option>
+      </select>
+    </label>
+    <div class="field">
+      <div class="field-head"><label for="zoom">Zoom</label><output id="zoom-out">100%</output></div>
+      <input type="range" id="zoom" min="60" max="160" step="5" value="100">
+    </div>
+
     <h4>Rhythm</h4>
     <label>Tempo (BPM)
       <span class="inline"><input type="number" id="bpm" min="30" max="300" step="0.1" value="120">

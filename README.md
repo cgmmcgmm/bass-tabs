@@ -57,7 +57,7 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
   - **Lines per page:** Auto, or a fixed number spread evenly down each page.
   - **Vertical space:** the gap between lines. Lower squeezes lines together; nothing gets smaller.
   - **Horizontal spacing:** room between notes.
-  - The print size itself is `print.size` in `config.yaml`.
+  - **Size:** makes everything bigger or smaller (numbers, staff lines, rhythm).
 
    Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
 - **Editing**: click a note to move it to another string or fret, change its pitch or octave, or delete it.

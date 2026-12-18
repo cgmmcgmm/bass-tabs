@@ -44,6 +44,7 @@ function applyConfigDefaults() {
   if (['1', '2', '4', 'fine'].includes(String(c.lyrics.step))) $('ly-step').value = String(c.lyrics.step);
   if (c.print.orientation === 'landscape') document.querySelector('input[name=orient][value=landscape]').checked = true;
   if (c.print.paper === 'letter') $('print-paper').value = 'letter';
+  if (c.print.size) $('print-size').value = c.print.size;
   if (c.print.spacing) $('print-space').value = c.print.spacing;
   if (c.print.vertical_space != null && c.print.vertical_space !== '') $('print-vspace').value = c.print.vertical_space;
   if (+c.print.lines_per_page > 0) $('print-lpp').value = String(Math.min(20, +c.print.lines_per_page));
@@ -176,7 +177,7 @@ async function transcribeTrack(id, buffer, { tempo = false, tuning = false, note
 }
 
 /* ---------- projects ---------- */
-const SETTING_IDS = ['ly-step', 'print-lpp', 'print-vspace', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
+const SETTING_IDS = ['ly-step', 'print-size', 'print-lpp', 'print-vspace', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
 
 function projectData() {
   const tab = mixer.tracks.find((t) => t.id === state.tabTrack);
@@ -506,11 +507,12 @@ function updatePrint() {
   const lpp = +$('print-lpp').value;
   $('print-vspace').disabled = !!lpp;
   $('print-vspace-out').textContent = $('print-vspace').value + '%';
+  $('print-size-out').textContent = $('print-size').value + '%';
   $('print-space-out').textContent = $('print-space').value + '%';
   const info = buildPrint($('print-root'), state.song, {
     orient: document.querySelector('input[name=orient]:checked').value,
     paper: $('print-paper').value,
-    size: (CONFIG.print.size || 80) / 100,
+    size: +$('print-size').value / 100,
     hspace: +$('print-space').value / 100,
     vspace: +$('print-vspace').value / 100,
     linesPerPage: lpp,
@@ -522,6 +524,8 @@ function updatePrint() {
   });
   $('print-pages').textContent = `${info.pages} page${info.pages > 1 ? 's' : ''}`;
   if (!lpp) state.autoLpp = info.linesOnFirstPage;
+  const used = Math.round(info.scale * 100);
+  if (used < +$('print-size').value) $('print-size-out').textContent = `${used}% (to fit)`; // shrunk to fit the lines
   if (lpp) $('print-vspace-out').textContent = Math.max(0, Math.round(info.vspace * 100)) + '%'; // chosen to fill the page
   requestAnimationFrame(() => fitPreview($('print-root'), $('print-root').clientWidth));
 }
@@ -534,7 +538,7 @@ $('print-close').onclick = closePrint;
 $('print-go').onclick = () => window.print();
 document.querySelectorAll('input[name=orient]').forEach((r) => (r.onchange = updatePrint));
 $('print-paper').onchange = updatePrint;
-for (const id of ['print-vspace', 'print-space']) {
+for (const id of ['print-size', 'print-vspace', 'print-space']) {
   $(id).addEventListener('input', () => { $(id + '-out').textContent = $(id).value + '%'; });
   $(id).addEventListener('change', updatePrint);
 }

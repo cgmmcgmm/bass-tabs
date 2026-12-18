@@ -20,7 +20,7 @@ lyrics:
 print:
   orientation: portrait # portrait | landscape
   paper: a4             # a4 | letter
-  size: 80              # size of everything on paper (%): numbers, lines, text
+  size: 80              # size of everything on paper, 40..150 (%): numbers, staff lines, text
   spacing: 100          # horizontal spacing between notes, 60..160 (%)
   vertical_space: 100   # gap between lines, 0..300 (%) (used when lines_per_page is auto)
   lines_per_page: auto  # auto, or a number 1..20: lines spread evenly down each page

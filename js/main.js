@@ -42,6 +42,8 @@ function applyConfigDefaults() {
   if (c.print.orientation === 'landscape') document.querySelector('input[name=orient][value=landscape]').checked = true;
   if (c.print.paper === 'letter') $('print-paper').value = 'letter';
   if (c.print.size) $('print-size').value = c.print.size;
+  if (c.print.spacing) $('print-space').value = c.print.spacing;
+  if (+c.print.bars_per_line > 0) $('print-bpl').value = Math.min(16, +c.print.bars_per_line);
   set('grid', +c.rhythm.grid === 16 ? 4 : 2);
   set('beats', c.rhythm.beats_per_bar);
   set('sens', c.detection.onset_sensitivity);
@@ -170,7 +172,7 @@ async function transcribeTrack(id, buffer, { tempo = false, tuning = false, note
 }
 
 /* ---------- projects ---------- */
-const SETTING_IDS = ['spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
+const SETTING_IDS = ['print-bpl', 'print-size', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
 
 function projectData() {
   const tab = mixer.tracks.find((t) => t.id === state.tabTrack);
@@ -494,17 +496,24 @@ function closePrint() {
 }
 function updatePrint() {
   if ($('print-dialog').hidden) return;
+  const bpl = +$('print-bpl').value;
+  $('print-bpl-out').textContent = bpl ? String(bpl) : 'Auto';
+  $('print-size').disabled = !!bpl;
   $('print-size-out').textContent = $('print-size').value + '%';
+  $('print-space-out').textContent = $('print-space').value + '%';
   const info = buildPrint($('print-root'), state.song, {
     orient: document.querySelector('input[name=orient]:checked').value,
     paper: $('print-paper').value,
-    zoom: +$('print-size').value / 100,
+    size: +$('print-size').value / 100,
+    hspace: +$('print-space').value / 100,
+    barsPerRow: bpl,
     spacing: $('spacing').value,
     marks: state.barMarks,
     title: state.title,
     subtitle: state.subBase,
   });
   $('print-pages').textContent = `${info.pages} page${info.pages > 1 ? 's' : ''}`;
+  if (bpl) $('print-size-out').textContent = Math.round(info.scale * 100) + '%'; // size chosen to fit
   requestAnimationFrame(() => fitPreview($('print-root'), $('print-root').clientWidth));
 }
 $('print-btn').onclick = openPrint;
@@ -516,8 +525,16 @@ $('print-close').onclick = closePrint;
 $('print-go').onclick = () => window.print();
 document.querySelectorAll('input[name=orient]').forEach((r) => (r.onchange = updatePrint));
 $('print-paper').onchange = updatePrint;
-$('print-size').addEventListener('input', () => { $('print-size-out').textContent = $('print-size').value + '%'; });
-$('print-size').addEventListener('change', updatePrint);
+for (const id of ['print-size', 'print-space']) {
+  $(id).addEventListener('input', () => { $(id + '-out').textContent = $(id).value + '%'; });
+  $(id).addEventListener('change', updatePrint);
+}
+const stepBpl = (d) => {
+  const v = Math.max(0, Math.min(16, +$('print-bpl').value + d)); // 0 = Auto
+  $('print-bpl').value = v; updatePrint();
+};
+$('print-bpl-down').onclick = () => stepBpl(-1);
+$('print-bpl-up').onclick = () => stepBpl(+$('print-bpl').value ? 1 : 4); // from Auto, start at 4
 window.addEventListener('resize', () => { if (!$('print-dialog').hidden) fitPreview($('print-root'), $('print-root').clientWidth); });
 
 /* ---------- bar menu: line breaks, spacing, section names ---------- */

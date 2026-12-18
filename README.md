@@ -46,9 +46,14 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
   Other browsers (Safari, Firefox, iPhone) can't look in folders. There, choose the project together with its audio files, or pick them when asked.
 - **Transpose**: the **Key** control (−12…+12 semitones) shifts the audio, the tab and the synth, independently of speed. Tracks with 🔒 in the Mixer keep their original pitch (for example your own recordings).
 - **Layout**:
-  - Compact or by-time note spacing, and zoom (Settings → Layout).
+  - Compact or by-time note spacing, and horizontal spacing (Settings → Layout).
   - Tap a bar number to start a new line there, add space before the bar, or give it a section name (e.g. Chorus). These are saved in the project.
-- **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and a size slider. Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
+- **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and:
+  - **Bars per line:** Auto, or a fixed number; everything scales to fit.
+  - **Size:** a true zoom of everything.
+  - **Spacing:** horizontal space between notes.
+
+   Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
 - **Editing**: click a note to move it to another string or fret, change its pitch or octave, or delete it.
 - **Export**: plain-text tab (.txt), downloaded or copied, or a **MIDI** file (tempo, time signature, transposed pitches, bass sound matching the synth preset).
 - **Synth sounds**: six tab-synth presets (finger, pick, slap, synth, muted, sub), chosen in the Mixer. Choosing one plays a preview.

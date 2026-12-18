@@ -306,3 +306,7 @@ body.print-open .print-root { display: block; position: fixed; z-index: 71; left
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .print-page .bar-num.marked { fill: var(--muted); }
+
+.print-bar .psize output { min-width: 38px; font-variant-numeric: tabular-nums; }
+.print-bar .bpl { min-width: 40px; text-align: center; font-weight: 700; color: var(--text); }
+.print-bar input[type=range]:disabled { opacity: .45; }

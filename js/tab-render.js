@@ -38,10 +38,12 @@ export function renderTab(svgHost, song, opts = {}) {
   const avail = width - G.left - 8;
   const rows = [];
   const manualEnd = new Set();   // rows that end because the next bar starts a new line
+  const perRow = opts.barsPerRow || 0;   // fixed number of bars per line (0 = fill the width)
   let cur = [], curW = 0;
   barW.forEach((w, i) => {
     const forced = cur.length && marks[i]?.br;
-    if (forced || (cur.length && curW + gapBefore(i, false) + w > avail)) {
+    const full = perRow ? cur.length >= perRow : cur.length && curW + gapBefore(i, false) + w > avail;
+    if (forced || full) {
       if (forced) manualEnd.add(rows.length);
       rows.push(cur); cur = []; curW = 0;
     }
@@ -49,6 +51,9 @@ export function renderTab(svgHost, song, opts = {}) {
     cur.push(i);
   });
   if (cur.length) rows.push(cur);
+  // Width the widest row needs without stretching (used to scale "bars per line" to the page).
+  const naturalWidth = G.left + 8 + Math.max(0, ...rows.map((ids) =>
+    ids.reduce((s2, i, k) => s2 + barW[i] + gapBefore(i, k === 0), 0)));
 
   svgHost.innerHTML = '';
   const height = rows.length * rowH + 10;
@@ -61,7 +66,7 @@ export function renderTab(svgHost, song, opts = {}) {
     cursor: el('g', { class: 'layer-cursor' }, svg),
   };
 
-  const layout = { bars: [], rows: [], width, height, rowH, noteEls: new Map(), svg, loopLayer: layers.loop };
+  const layout = { bars: [], rows: [], width, height, rowH, naturalWidth, noteEls: new Map(), svg, loopLayer: layers.loop };
 
   rows.forEach((ids, r) => {
     const total = ids.reduce((s, i) => s + barW[i], 0);

@@ -20,7 +20,16 @@ export function buildPrint(root, song, o) {
   const tmp = document.createElement('div');
   tmp.style.cssText = `position:absolute;left:-100000px;top:0;width:${cw}px`;
   document.body.appendChild(tmp);
-  const L = renderTab(tmp, song, { width: cw, spacing: o.spacing, zoom: o.zoom, marks: o.marks });
+  // Size = true zoom: lay the tab out on a wider "virtual" page and shrink it (or the
+  // reverse), so text, lines and row heights all scale together. With a fixed number of
+  // bars per line, the size is whatever makes the widest line fit the page.
+  const base = { spacing: o.spacing, zoom: o.hspace, marks: o.marks, barsPerRow: o.barsPerRow || 0 };
+  let scale = o.size || 1;
+  if (o.barsPerRow) {
+    const probe = renderTab(tmp, song, { ...base, width: 100000 });
+    scale = Math.max(0.25, Math.min(1.6, cw / probe.naturalWidth));
+  }
+  const L = renderTab(tmp, song, { ...base, width: cw / scale });
   for (const sel of ['.layer-cursor', '.layer-loop', '.bar-hit']) L.svg.querySelectorAll(sel).forEach((e) => e.remove());
   L.svg.querySelectorAll('.active, .selected, .cur').forEach((e) => e.classList.remove('active', 'selected', 'cur'));
   const markup = L.svg.innerHTML;
@@ -32,8 +41,9 @@ export function buildPrint(root, song, o) {
   const pages = [];
   let page = { rows: [] }, used = HEADER;
   for (const r of L.rows) {
-    if (page.rows.length && used + r.h > ch - FOOTER) { pages.push(page); page = { rows: [] }; used = 0; }
-    page.rows.push(r); used += r.h;
+    const h = r.h * scale;
+    if (page.rows.length && used + h > ch - FOOTER) { pages.push(page); page = { rows: [] }; used = 0; }
+    page.rows.push(r); used += h;
   }
   if (page.rows.length || !pages.length) pages.push(page);
 
@@ -51,7 +61,7 @@ export function buildPrint(root, song, o) {
     }
     if (pg.rows.length) {
       const y0 = pg.rows[0].y, h = pg.rows.reduce((s, r) => s + r.h, 0);
-      html += `<svg class="tab-svg" width="${fullW}" height="${h}" viewBox="0 ${y0} ${fullW} ${h}">${markup}</svg>`;
+      html += `<svg class="tab-svg" width="${fullW * scale}" height="${h * scale}" viewBox="0 ${y0} ${fullW} ${h}">${markup}</svg>`;
     }
     html += `<footer class="print-foot">${esc(o.title || '')} · page ${i + 1} of ${pages.length}</footer>`;
     sheet.innerHTML = html;
@@ -62,7 +72,7 @@ export function buildPrint(root, song, o) {
   if (!styleEl) { styleEl = document.createElement('style'); document.head.appendChild(styleEl); }
   const size = `${o.paper === 'letter' ? 'letter' : 'A4'} ${o.orient === 'landscape' ? 'landscape' : 'portrait'}`;
   styleEl.textContent = `@page { size: ${size}; margin: 0; }`;
-  return { pages: pages.length, wmm, hmm };
+  return { pages: pages.length, wmm, hmm, scale };
 }
 
 /** Scale the sheets so they fit the preview area's width. */

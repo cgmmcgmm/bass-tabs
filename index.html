@@ -84,7 +84,7 @@
       </select>
     </label>
     <div class="field">
-      <div class="field-head"><label for="zoom">Zoom</label><output id="zoom-out">100%</output></div>
+      <div class="field-head"><label for="zoom" title="Horizontal space between notes">Spacing</label><output id="zoom-out">100%</output></div>
       <input type="range" id="zoom" min="60" max="160" step="5" value="100">
     </div>
 
@@ -211,7 +211,13 @@
         <label><input type="radio" name="orient" value="landscape"><span>Landscape</span></label>
       </div>
       <select id="print-paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option></select>
-      <label class="psize">Size <input type="range" id="print-size" min="60" max="130" step="5" value="90"><output id="print-size-out">90%</output></label>
+      <span class="psize">Bars per line
+        <button class="tbtn sm" id="print-bpl-down" title="Fewer bars per line (down to Auto)">−</button>
+        <output id="print-bpl-out" class="bpl">Auto</output>
+        <button class="tbtn sm" id="print-bpl-up" title="More bars per line (everything gets smaller)">+</button>
+        <input type="hidden" id="print-bpl" value="0"></span>
+      <label class="psize" title="Zoom: makes everything bigger or smaller">Size <input type="range" id="print-size" min="40" max="150" step="5" value="80"><output id="print-size-out">80%</output></label>
+      <label class="psize" title="Horizontal space between notes">Spacing <input type="range" id="print-space" min="60" max="160" step="5" value="100"><output id="print-space-out">100%</output></label>
       <span class="muted small" id="print-pages"></span>
       <span class="spacer"></span>
       <button class="btn primary sm" id="print-go">Print…</button>

@@ -14,6 +14,9 @@ layout:
   spacing: compact      # compact = width follows each note's length (no wasted space) | time = proportional to time
   zoom: 100             # horizontal size of the tab, 60..160 (%)
 
+lyrics:
+  step: 4               # nudge / snap step for lyric lines: 1 = beat, 2 = 8th, 4 = 16th, fine = 20 ms (no snapping)
+
 print:
   orientation: portrait # portrait | landscape
   paper: a4             # a4 | letter

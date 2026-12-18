@@ -41,6 +41,7 @@ function applyConfigDefaults() {
   set('max-fret', c.instrument.frets);
   if (['compact', 'time'].includes(c.layout.spacing)) $('spacing').value = c.layout.spacing;
   set('zoom', c.layout.zoom);
+  if (['1', '2', '4', 'fine'].includes(String(c.lyrics.step))) $('ly-step').value = String(c.lyrics.step);
   if (c.print.orientation === 'landscape') document.querySelector('input[name=orient][value=landscape]').checked = true;
   if (c.print.paper === 'letter') $('print-paper').value = 'letter';
   if (c.print.size) $('print-size').value = c.print.size;
@@ -175,7 +176,7 @@ async function transcribeTrack(id, buffer, { tempo = false, tuning = false, note
 }
 
 /* ---------- projects ---------- */
-const SETTING_IDS = ['print-bpl', 'print-size', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
+const SETTING_IDS = ['ly-step', 'print-bpl', 'print-size', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
 
 function projectData() {
   const tab = mixer.tracks.find((t) => t.id === state.tabTrack);
@@ -552,8 +553,14 @@ function placedLyrics() {
     .filter(([i]) => +i < lines.length)
     .map(([i, t]) => ({ idx: +i, text: lines[+i], t }));
 }
+// Lyric step (seconds): 1 beat, an 8th, a 16th, or 'fine' = 20 ms with no snapping.
+const lyStep = () => {
+  const v = $('ly-step').value, beat = 60 / state.song.bpm;
+  return v === 'fine' ? 0.02 : beat / +v;
+};
 const snapBeat = (t) => {
-  const P = 60 / state.song.bpm;
+  if ($('ly-step').value === 'fine') return Math.round(t * 1000) / 1000;
+  const P = lyStep();
   return state.song.offset + Math.round((t - state.song.offset) / P) * P;
 };
 function placeNextLyric(t) {
@@ -574,11 +581,12 @@ function renderLyricsPanel() {
     li.className = t === undefined ? 'unplaced' : '';
     li.innerHTML = `<button class="ly-at" title="${t === undefined ? 'Not placed yet' : 'Go there'}">${t === undefined ? '—' : 'Bar ' + barOf(t)}</button>
       <span class="ly-text"></span>
-      ${t === undefined ? '' : '<button class="ms" data-d="-1" title="One beat earlier">◀</button><button class="ms" data-d="1" title="One beat later">▶</button><button class="x" title="Remove placement">×</button>'}`;
+      ${t === undefined ? '' : '<button class="ms" data-d="-1" title="Earlier by one step">◀</button><button class="ms" data-d="1" title="Later by one step">▶</button><button class="x" title="Remove placement">×</button>'}`;
     li.querySelector('.ly-text').textContent = text;
     li.querySelector('.ly-at').onclick = () => { if (t !== undefined) seek(t); };
     li.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => {
-      state.lyrics.at[i] = Math.max(0, t + (+b.dataset.d * 60) / state.song.bpm); render(); renderLyricsPanel();
+      state.lyrics.at[i] = Math.max(0, Math.round((state.lyrics.at[i] + +b.dataset.d * lyStep()) * 1000) / 1000);
+      render(); renderLyricsPanel();
     }));
     li.querySelector('.x')?.addEventListener('click', () => { delete state.lyrics.at[i]; render(); renderLyricsPanel(); });
     list.appendChild(li);

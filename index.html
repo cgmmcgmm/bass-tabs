@@ -235,9 +235,11 @@
       <button class="btn primary sm" id="ly-tap" title="Place the next line where the song is now (T)">Tap: next line here (T)</button>
       <button class="toggle" id="ly-click" title="Click on the tab to place the next line there">Click to place</button>
       <button class="btn sm" id="ly-clear">Clear placements</button>
+      <label class="ly-step-l" title="How far ◀ ▶ move a line, and what tapping/clicking snaps to">Step
+        <select id="ly-step"><option value="1">1 beat</option><option value="2">1/8</option><option value="4" selected>1/16</option><option value="fine">Fine (20 ms)</option></select></label>
     </div>
-    <p class="muted small">Play the song and tap when each line starts; it snaps to the nearest beat. Or turn on
-      <b>Click to place</b> and click the tab. Use ◀ ▶ to nudge a line by a beat.</p>
+    <p class="muted small">Play the song and tap when each line starts; it snaps to the Step setting. Or turn on
+      <b>Click to place</b> and click the tab. Use ◀ ▶ to nudge a line by one step.</p>
     <p class="muted small" id="ly-count"></p>
     <ol id="ly-list" class="ly-list"></ol>
   </section>

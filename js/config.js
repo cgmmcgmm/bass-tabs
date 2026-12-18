@@ -4,6 +4,7 @@ export const DEFAULTS = {
   instrument: { tuning: 'auto', frets: 20 },
   rhythm: { grid: 8, beats_per_bar: 4 },
   layout: { spacing: 'compact', zoom: 100 },
+  lyrics: { step: 4 },
   print: { orientation: 'portrait', paper: 'a4', size: 90, spacing: 100, bars_per_line: 'auto' },
   detection: { onset_sensitivity: 0.55, min_note_ms: 60, pitch_confidence: 0.7, noise_gate_db: -34 },
   playback: {

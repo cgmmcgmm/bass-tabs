@@ -54,9 +54,10 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
   - Lines show under the tab, wrap across rows, and the current line is highlighted during playback.
   - Positions are stored in seconds, so they survive tempo or downbeat changes. Saved in projects and printed.
 - **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and:
-  - **Bars per line:** Auto, or a fixed number; everything scales to fit.
-  - **Size:** a true zoom of everything.
-  - **Spacing:** horizontal space between notes.
+  - **Lines per page:** Auto, or a fixed number spread evenly down each page.
+  - **Vertical space:** the gap between lines. Lower squeezes lines together; nothing gets smaller.
+  - **Horizontal spacing:** room between notes.
+  - The print size itself is `print.size` in `config.yaml`.
 
    Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
 - **Editing**: click a note to move it to another string or fret, change its pitch or octave, or delete it.

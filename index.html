@@ -212,13 +212,13 @@
         <label><input type="radio" name="orient" value="landscape"><span>Landscape</span></label>
       </div>
       <select id="print-paper" aria-label="Paper size"><option value="a4">A4</option><option value="letter">Letter</option></select>
-      <span class="psize">Bars per line
-        <button class="tbtn sm" id="print-bpl-down" title="Fewer bars per line (down to Auto)">−</button>
-        <output id="print-bpl-out" class="bpl">Auto</output>
-        <button class="tbtn sm" id="print-bpl-up" title="More bars per line (everything gets smaller)">+</button>
-        <input type="hidden" id="print-bpl" value="0"></span>
-      <label class="psize" title="Zoom: makes everything bigger or smaller">Size <input type="range" id="print-size" min="40" max="150" step="5" value="80"><output id="print-size-out">80%</output></label>
-      <label class="psize" title="Horizontal space between notes">Spacing <input type="range" id="print-space" min="60" max="160" step="5" value="100"><output id="print-space-out">100%</output></label>
+      <span class="psize">Lines per page
+        <button class="tbtn sm" id="print-lpp-down" title="Fewer lines per page (down to Auto)">−</button>
+        <output id="print-lpp-out" class="bpl">Auto</output>
+        <button class="tbtn sm" id="print-lpp-up" title="More lines per page">+</button>
+        <input type="hidden" id="print-lpp" value="0"></span>
+      <label class="psize" title="Space between lines (squeezes lines together; nothing gets smaller)">Vertical space <input type="range" id="print-vspace" min="0" max="300" step="10" value="100"><output id="print-vspace-out">100%</output></label>
+      <label class="psize" title="Horizontal space between notes">Horizontal spacing <input type="range" id="print-space" min="60" max="160" step="5" value="100"><output id="print-space-out">100%</output></label>
       <span class="muted small" id="print-pages"></span>
       <span class="spacer"></span>
       <button class="btn primary sm" id="print-go">Print…</button>

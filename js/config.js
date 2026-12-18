@@ -5,7 +5,7 @@ export const DEFAULTS = {
   rhythm: { grid: 8, beats_per_bar: 4 },
   layout: { spacing: 'compact', zoom: 100 },
   lyrics: { step: 4 },
-  print: { orientation: 'portrait', paper: 'a4', size: 90, spacing: 100, bars_per_line: 'auto' },
+  print: { orientation: 'portrait', paper: 'a4', size: 80, spacing: 100, vertical_space: 100, lines_per_page: 'auto' },
   detection: { onset_sensitivity: 0.55, min_note_ms: 60, pitch_confidence: 0.7, noise_gate_db: -34 },
   playback: {
     drag_to_loop: 'auto', speed_step_percent: 5, min_speed_percent: 25, max_speed_percent: 150, count_in: false, metronome: false,

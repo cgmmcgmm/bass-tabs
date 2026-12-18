@@ -44,9 +44,9 @@ function applyConfigDefaults() {
   if (['1', '2', '4', 'fine'].includes(String(c.lyrics.step))) $('ly-step').value = String(c.lyrics.step);
   if (c.print.orientation === 'landscape') document.querySelector('input[name=orient][value=landscape]').checked = true;
   if (c.print.paper === 'letter') $('print-paper').value = 'letter';
-  if (c.print.size) $('print-size').value = c.print.size;
   if (c.print.spacing) $('print-space').value = c.print.spacing;
-  if (+c.print.bars_per_line > 0) $('print-bpl').value = Math.min(16, +c.print.bars_per_line);
+  if (c.print.vertical_space != null && c.print.vertical_space !== '') $('print-vspace').value = c.print.vertical_space;
+  if (+c.print.lines_per_page > 0) $('print-lpp').value = Math.min(20, +c.print.lines_per_page);
   set('grid', +c.rhythm.grid === 16 ? 4 : 2);
   set('beats', c.rhythm.beats_per_bar);
   set('sens', c.detection.onset_sensitivity);
@@ -176,7 +176,7 @@ async function transcribeTrack(id, buffer, { tempo = false, tuning = false, note
 }
 
 /* ---------- projects ---------- */
-const SETTING_IDS = ['ly-step', 'print-bpl', 'print-size', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
+const SETTING_IDS = ['ly-step', 'print-lpp', 'print-vspace', 'print-space', 'spacing', 'zoom', 'synth-preset', 'tuning', 'max-fret', 'bpm', 'offset', 'beats', 'grid', 'sens', 'min-note', 'min-conf', 'gate', 'vol-synth', 'vol-metro'];
 
 function projectData() {
   const tab = mixer.tracks.find((t) => t.id === state.tabTrack);
@@ -503,17 +503,18 @@ function closePrint() {
 }
 function updatePrint() {
   if ($('print-dialog').hidden) return;
-  const bpl = +$('print-bpl').value;
-  $('print-bpl-out').textContent = bpl ? String(bpl) : 'Auto';
-  $('print-size').disabled = !!bpl;
-  $('print-size-out').textContent = $('print-size').value + '%';
+  const lpp = +$('print-lpp').value;
+  $('print-lpp-out').textContent = lpp ? String(lpp) : 'Auto';
+  $('print-vspace').disabled = !!lpp;
+  $('print-vspace-out').textContent = $('print-vspace').value + '%';
   $('print-space-out').textContent = $('print-space').value + '%';
   const info = buildPrint($('print-root'), state.song, {
     orient: document.querySelector('input[name=orient]:checked').value,
     paper: $('print-paper').value,
-    size: +$('print-size').value / 100,
+    size: (CONFIG.print.size || 80) / 100,
     hspace: +$('print-space').value / 100,
-    barsPerRow: bpl,
+    vspace: +$('print-vspace').value / 100,
+    linesPerPage: lpp,
     spacing: $('spacing').value,
     marks: state.barMarks,
     lyrics: placedLyrics(),
@@ -521,7 +522,7 @@ function updatePrint() {
     subtitle: state.subBase,
   });
   $('print-pages').textContent = `${info.pages} page${info.pages > 1 ? 's' : ''}`;
-  if (bpl) $('print-size-out').textContent = Math.round(info.scale * 100) + '%'; // size chosen to fit
+  if (lpp) $('print-vspace-out').textContent = Math.max(0, Math.round(info.vspace * 100)) + '%'; // chosen to fill the page
   requestAnimationFrame(() => fitPreview($('print-root'), $('print-root').clientWidth));
 }
 $('print-btn').onclick = openPrint;
@@ -533,16 +534,16 @@ $('print-close').onclick = closePrint;
 $('print-go').onclick = () => window.print();
 document.querySelectorAll('input[name=orient]').forEach((r) => (r.onchange = updatePrint));
 $('print-paper').onchange = updatePrint;
-for (const id of ['print-size', 'print-space']) {
+for (const id of ['print-vspace', 'print-space']) {
   $(id).addEventListener('input', () => { $(id + '-out').textContent = $(id).value + '%'; });
   $(id).addEventListener('change', updatePrint);
 }
-const stepBpl = (d) => {
-  const v = Math.max(0, Math.min(16, +$('print-bpl').value + d)); // 0 = Auto
-  $('print-bpl').value = v; updatePrint();
+const stepLpp = (d) => {
+  const v = Math.max(0, Math.min(20, +$('print-lpp').value + d)); // 0 = Auto
+  $('print-lpp').value = v; updatePrint();
 };
-$('print-bpl-down').onclick = () => stepBpl(-1);
-$('print-bpl-up').onclick = () => stepBpl(+$('print-bpl').value ? 1 : 4); // from Auto, start at 4
+$('print-lpp-down').onclick = () => stepLpp(-1);
+$('print-lpp-up').onclick = () => stepLpp(+$('print-lpp').value ? 1 : 6); // from Auto, start at 6
 window.addEventListener('resize', () => { if (!$('print-dialog').hidden) fitPreview($('print-root'), $('print-root').clientWidth); });
 
 /* ---------- lyrics ---------- */

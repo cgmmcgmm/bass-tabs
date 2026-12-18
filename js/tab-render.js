@@ -25,7 +25,8 @@ export function renderTab(svgHost, song, opts = {}) {
   const staffH = (nStr - 1) * G.gap;
   const lyrics = (opts.lyrics || []).filter((l) => l.text).sort((a, b) => a.t - b.t);
   const lyricH = lyrics.length ? 20 : 0;   // extra band under each row for lyrics
-  const rowH = G.top + staffH + G.rhythm + lyricH + G.rowGap;
+  const rowGap = opts.rowGap ?? G.rowGap;
+  const rowH = G.top + staffH + G.rhythm + lyricH + rowGap;
   const upS = 4 / song.grid;
 
   // Where each grid slot sits inside each bar (before stretching rows to the page width).
@@ -58,7 +59,9 @@ export function renderTab(svgHost, song, opts = {}) {
     ids.reduce((s2, i, k) => s2 + barW[i] + gapBefore(i, k === 0), 0)));
 
   svgHost.innerHTML = '';
-  const height = rows.length * rowH + 10;
+  // Row tops: evenly stacked, or given by the caller (print places rows on pages itself).
+  const rowY = rows.map((_, r) => (opts.rowY && opts.rowY[r] != null ? opts.rowY[r] : r * rowH));
+  const height = (rows.length ? rowY[rows.length - 1] + rowH : 0) + 10;
   const svg = el('svg', { width, height, viewBox: `0 0 ${width} ${height}`, class: 'tab-svg' }, svgHost);
   const layers = {
     bg: el('g', { class: 'layer-bg' }, svg),
@@ -75,8 +78,10 @@ export function renderTab(svgHost, song, opts = {}) {
     const gaps = ids.reduce((s, i, k) => s + gapBefore(i, k === 0), 0);
     const short = r === rows.length - 1 || manualEnd.has(r); // last row, or ended by a manual line break
     const scale = short && total + gaps < avail * 0.75 ? 1 : (avail - gaps) / total;
-    const y0 = r * rowH + G.top;
-    layout.rows.push({ y: r * rowH, yStaff: y0, h: rowH });
+    const y0 = rowY[r] + G.top;
+    layout.rows.push({ y: rowY[r], yStaff: y0, h: rowH });
+    const rowRight = G.left + gaps + total * scale;           // right edge of this row
+    const labelW = (t) => t.length * 7.3;                       // rough width of an italic label
 
     // string names
     song.tuning.strings.forEach((m, s) => {
@@ -119,10 +124,14 @@ export function renderTab(svgHost, song, opts = {}) {
       el('rect', { x: x - 2, y: y0 - 21, width: 24, height: 17, class: 'bar-hit', 'data-bar': bi }, layers.cursor)
         .appendChild(el('title')).textContent = `Bar ${bi + 1}: tap for line break / spacing / section name`;
       if (mk.label) {
-        el('text', { x: x + (bi === 0 ? 0 : 3), y: y0 - 22, class: 'section-label' }, layers.staff).textContent = mk.label;
+        // keep the name on the page: shift it left if it would run past the end of the row
+        const lx = Math.max(G.left, Math.min(x + (bi === 0 ? 0 : 3), rowRight - labelW(mk.label)));
+        el('text', { x: lx, y: y0 - 22, class: 'section-label' }, layers.staff).textContent = mk.label;
       }
       if (bi === 0) {
-        const t = el('text', { x: x + 26, y: y0 - 8, class: 'tempo' }, layers.staff);
+        // tempo sits on the label line (above the bar number), after the section name if any
+        const tx = x + (mk.label ? labelW(mk.label) + 12 : 0);
+        const t = el('text', { x: tx, y: y0 - 22, class: 'tempo' }, layers.staff);
         el('tspan', { class: 'q' }, t).textContent = '♩';
         el('tspan', {}, t).textContent = ` = ${song.bpm}`;
       }

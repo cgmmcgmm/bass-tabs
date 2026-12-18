@@ -20,9 +20,10 @@ lyrics:
 print:
   orientation: portrait # portrait | landscape
   paper: a4             # a4 | letter
-  size: 80              # zoom: size of everything on paper, 40..150 (%) (used when bars_per_line is auto)
+  size: 80              # size of everything on paper (%): numbers, lines, text
   spacing: 100          # horizontal spacing between notes, 60..160 (%)
-  bars_per_line: auto   # auto, or a number 1..16 (everything is scaled to fit that many bars per line)
+  vertical_space: 100   # gap between lines, 0..300 (%) (used when lines_per_page is auto)
+  lines_per_page: auto  # auto, or a number 1..20: lines spread evenly down each page
 
 detection:
   onset_sensitivity: 0.3   # 0..1  higher = more new-note starts detected

@@ -23,7 +23,7 @@ export function buildPrint(root, song, o) {
   // Size = true zoom: lay the tab out on a wider "virtual" page and shrink it (or the
   // reverse), so text, lines and row heights all scale together. With a fixed number of
   // bars per line, the size is whatever makes the widest line fit the page.
-  const base = { spacing: o.spacing, zoom: o.hspace, marks: o.marks, barsPerRow: o.barsPerRow || 0 };
+  const base = { spacing: o.spacing, zoom: o.hspace, marks: o.marks, lyrics: o.lyrics, barsPerRow: o.barsPerRow || 0 };
   let scale = o.size || 1;
   if (o.barsPerRow) {
     const probe = renderTab(tmp, song, { ...base, width: 100000 });

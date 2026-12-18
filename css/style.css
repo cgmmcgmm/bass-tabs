@@ -310,3 +310,22 @@ body.print-open .print-root { display: block; position: fixed; z-index: 71; left
 .print-bar .psize output { min-width: 38px; font-variant-numeric: tabular-nums; }
 .print-bar .bpl { min-width: 40px; text-align: center; font-weight: 700; color: var(--text); }
 .print-bar input[type=range]:disabled { opacity: .45; }
+
+/* ---------- lyrics ---------- */
+.lyric { fill: var(--text); font: 500 12px system-ui, sans-serif; }
+.lyric.active { fill: var(--accent); font-weight: 700; }
+.lyrics-panel { position: fixed; z-index: 36; right: 16px; bottom: 96px; width: min(440px, calc(100% - 32px)); max-height: 65vh; overflow: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; display: grid; gap: 8px; }
+.lyrics-panel textarea { font: inherit; font-size: 13px; width: 100%; resize: vertical; padding: 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.lyrics-panel p { margin: 0; }
+.ly-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.ly-list li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ly-list li.unplaced .ly-text { color: var(--muted); }
+.ly-at { min-width: 56px; border: 0; background: var(--btn); color: var(--text); border-radius: 6px; font: 600 11px system-ui, sans-serif;
+  padding: 3px 6px; cursor: pointer; }
+.ly-list li.unplaced .ly-at { background: none; color: var(--muted); cursor: default; }
+.ly-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ly-list .ms { width: 22px; height: 22px; font-size: 9px; }
+@media (max-width: 700px) { .lyrics-panel { bottom: 200px; right: 16px; } }
+.print-page .lyric.active { fill: var(--text); font-weight: 500; }

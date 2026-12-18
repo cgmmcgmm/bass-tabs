@@ -14,6 +14,7 @@ if (CONFIG.auto_labels) setAutoLabels(CONFIG.auto_labels);
 setUnknownLabel(CONFIG.mixer.unknown_label);
 
 const $ = (id) => document.getElementById(id);
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const mixer = new Mixer();
 const audio = mixer; // same API as an <audio> element (currentTime, play, pause, ...)
 const ANALYSIS_SR = 11025;
@@ -25,6 +26,7 @@ const state = {
   speed: 1, playing: false, countingIn: false,
   tabTrack: null, // id of the track the tab is transcribed from
   barMarks: {},   // bar index -> { br, gap, label }: manual line breaks / spacing / section names
+  lyrics: { text: '', at: {} }, // at: line index -> song time (s) where the line starts
 };
 
 /* ---------- settings ---------- */
@@ -134,6 +136,7 @@ async function newProject(files) {
   state.feat = null; state.seg = null; state.song = null;
   state.loop = null; state.loopOn = false; state.selected = null; mixer.setLoop(null);
   state.barMarks = {};
+  state.lyrics = { text: '', at: {} }; $('lyrics-text').value = '';
   setTranspose(0);
   if (CONFIG.instrument.tuning !== 'auto' && TUNINGS[CONFIG.instrument.tuning]) $('tuning').dataset.auto = 'no';
   else $('tuning').dataset.auto = '';
@@ -183,6 +186,7 @@ function projectData() {
     settings: Object.fromEntries(SETTING_IDS.map((id) => [id, $(id).value])),
     tuningManual: $('tuning').dataset.auto === 'no',
     barMarks: Object.keys(state.barMarks).length ? state.barMarks : undefined,
+    lyrics: state.lyrics.text ? state.lyrics : undefined,
     speed: state.speed, transpose: state.transpose || 0, metro: state.metro, countIn: state.countIn,
     loop: state.loop ? { a: state.loop.a, b: state.loop.b, on: state.loopOn } : null,
     notes: state.seg ? state.seg.notes.map((n) => ({
@@ -256,6 +260,8 @@ async function loadProject(proj, files, fallbackTitle, projectFileName = '') {
   $('tuning').dataset.auto = proj.tuningManual ? 'no' : '';
   state.title = proj.title || fallbackTitle;
   state.barMarks = proj.barMarks || {};
+  state.lyrics = proj.lyrics ? { text: proj.lyrics.text || '', at: proj.lyrics.at || {} } : { text: '', at: {} };
+  $('lyrics-text').value = state.lyrics.text;
   setSpeed(proj.speed || 1);
   state.transpose = 0; setTranspose(proj.transpose || 0);
   state.metro = !!proj.metro; $('metro').classList.toggle('on', state.metro);
@@ -509,6 +515,7 @@ function updatePrint() {
     barsPerRow: bpl,
     spacing: $('spacing').value,
     marks: state.barMarks,
+    lyrics: placedLyrics(),
     title: state.title,
     subtitle: state.subBase,
   });
@@ -536,6 +543,65 @@ const stepBpl = (d) => {
 $('print-bpl-down').onclick = () => stepBpl(-1);
 $('print-bpl-up').onclick = () => stepBpl(+$('print-bpl').value ? 1 : 4); // from Auto, start at 4
 window.addEventListener('resize', () => { if (!$('print-dialog').hidden) fitPreview($('print-root'), $('print-root').clientWidth); });
+
+/* ---------- lyrics ---------- */
+const lyricLines = () => state.lyrics.text.split('\n').map((l) => l.trim()).filter(Boolean);
+function placedLyrics() {
+  const lines = lyricLines();
+  return Object.entries(state.lyrics.at)
+    .filter(([i]) => +i < lines.length)
+    .map(([i, t]) => ({ idx: +i, text: lines[+i], t }));
+}
+const snapBeat = (t) => {
+  const P = 60 / state.song.bpm;
+  return state.song.offset + Math.round((t - state.song.offset) / P) * P;
+};
+function placeNextLyric(t) {
+  const lines = lyricLines();
+  const i = lines.findIndex((_, k) => state.lyrics.at[k] === undefined);
+  if (i < 0) { toast(lines.length ? 'All lyric lines are placed.' : 'Paste the lyrics first.'); return; }
+  state.lyrics.at[i] = Math.max(0, snapBeat(t));
+  render(); renderLyricsPanel();
+}
+function renderLyricsPanel() {
+  const lines = lyricLines();
+  const list = $('ly-list');
+  list.innerHTML = '';
+  const barOf = (t) => Math.floor((t - state.song.offset) / (state.song.slotDur * state.song.spb)) + 1;
+  lines.forEach((text, i) => {
+    const t = state.lyrics.at[i];
+    const li = document.createElement('li');
+    li.className = t === undefined ? 'unplaced' : '';
+    li.innerHTML = `<button class="ly-at" title="${t === undefined ? 'Not placed yet' : 'Go there'}">${t === undefined ? '—' : 'Bar ' + barOf(t)}</button>
+      <span class="ly-text"></span>
+      ${t === undefined ? '' : '<button class="ms" data-d="-1" title="One beat earlier">◀</button><button class="ms" data-d="1" title="One beat later">▶</button><button class="x" title="Remove placement">×</button>'}`;
+    li.querySelector('.ly-text').textContent = text;
+    li.querySelector('.ly-at').onclick = () => { if (t !== undefined) seek(t); };
+    li.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => {
+      state.lyrics.at[i] = Math.max(0, t + (+b.dataset.d * 60) / state.song.bpm); render(); renderLyricsPanel();
+    }));
+    li.querySelector('.x')?.addEventListener('click', () => { delete state.lyrics.at[i]; render(); renderLyricsPanel(); });
+    list.appendChild(li);
+  });
+  const placed = lines.filter((_, i) => state.lyrics.at[i] !== undefined).length;
+  $('ly-count').textContent = lines.length ? `${placed} of ${lines.length} lines placed` : '';
+}
+$('lyrics-btn').onclick = () => {
+  const p = $('lyrics-panel');
+  p.hidden = !p.hidden;
+  $('lyrics-btn').classList.toggle('on', !p.hidden);
+  if (!p.hidden && state.song) { $('lyrics-text').value = state.lyrics.text; renderLyricsPanel(); }
+};
+$('lyrics-close').onclick = () => { $('lyrics-panel').hidden = true; $('lyrics-btn').classList.remove('on'); };
+$('lyrics-text').addEventListener('input', debounce(() => {
+  state.lyrics.text = $('lyrics-text').value;
+  if (state.song) { render(); renderLyricsPanel(); }
+}, 300));
+$('ly-tap').onclick = () => { if (state.song) placeNextLyric(audio.currentTime - 0.08); }; // small allowance for reaction time
+$('ly-click').onclick = () => { state.lyClick = !state.lyClick; $('ly-click').classList.toggle('on', state.lyClick); };
+$('ly-clear').onclick = () => {
+  if (Object.keys(state.lyrics.at).length && confirm('Remove all lyric placements? (The text stays.)')) { state.lyrics.at = {}; render(); renderLyricsPanel(); }
+};
 
 /* ---------- bar menu: line breaks, spacing, section names ---------- */
 function openBarMenu(bi, anchor) {
@@ -646,7 +712,7 @@ function rearrange() {
 function render() {
   if (!state.song) return;
   const host = $('tab-host');
-  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100, marks: state.barMarks });
+  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100, marks: state.barMarks, lyrics: placedLyrics() });
   applyLoopHighlight();
   if (state.selected != null) selectNote(state.selected, false);
   updateCursor(true);
@@ -816,10 +882,18 @@ function clearActive() {
   for (const id of activeIds) state.layout?.noteEls.get(id)?.g.classList.remove('active');
   activeIds.clear();
 }
+let lastLyric = null;
 function updateCursor(force) {
   const L = state.layout, song = state.song;
   if (!L) return;
   const t = audio.currentTime;
+  if (L.lyricEls) {
+    const cur = state.playing || force ? L.lyricEls.find((l) => t >= l.t0 - 0.05 && t < l.t1 - 0.05) : null;
+    if (cur !== lastLyric || force) {
+      for (const l of L.lyricEls) for (const e of l.els) e.classList.toggle('active', l === cur);
+      lastLyric = cur;
+    }
+  }
   const p = cursorPos(L, song, t);
   if (!p) { L.cursor.style.display = 'none'; }
   else {
@@ -959,6 +1033,7 @@ window.addEventListener('pointerup', () => {
     if (state.loop) seek(state.loop.a);
     return;
   }
+  if (state.lyClick && d.hit && !$('lyrics-panel').hidden) { placeNextLyric(d.hit.t); return; }
   if (d.noteId != null) {
     const n = state.song.notes.find((n) => n.id === d.noteId);
     selectNote(d.noteId, true);
@@ -1141,7 +1216,6 @@ new MutationObserver(() => {
 $('settings-close').onclick = () => ($('settings').hidden = true);
 
 const STEP = (CONFIG.playback.speed_step_percent || 5) / 100;
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const reSeg = debounce(() => retranscribe(false), 150);
 for (const id of ['sens', 'min-note', 'min-conf', 'gate']) $(id).addEventListener('input', reSeg);
 const reArr = debounce(rearrange, 150);
@@ -1180,6 +1254,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === ']') setSpeed(state.speed + STEP);
   else if (k === 'Home') { e.preventDefault(); $('rewind').click(); }
   else if (k === '?') toggleKeys();
+  else if ((k === 't' || k === 'T') && !$('lyrics-panel').hidden) $('ly-tap').click();
   else if (k === 'Escape') { selectNote(null); $('settings').hidden = true; $('keys').hidden = true; }
   else if (state.selected != null) {
     if (k === 'ArrowUp') { e.preventDefault(); moveString(1); }

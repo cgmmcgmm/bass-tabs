@@ -23,7 +23,9 @@ export function renderTab(svgHost, song, opts = {}) {
   const width = Math.max(320, opts.width || svgHost.clientWidth || 900);
   const nStr = song.tuning.strings.length;
   const staffH = (nStr - 1) * G.gap;
-  const rowH = G.top + staffH + G.rhythm + G.rowGap;
+  const lyrics = (opts.lyrics || []).filter((l) => l.text).sort((a, b) => a.t - b.t);
+  const lyricH = lyrics.length ? 20 : 0;   // extra band under each row for lyrics
+  const rowH = G.top + staffH + G.rhythm + lyricH + G.rowGap;
   const upS = 4 / song.grid;
 
   // Where each grid slot sits inside each bar (before stretching rows to the page width).
@@ -165,6 +167,7 @@ export function renderTab(svgHost, song, opts = {}) {
   });
 
   // cursor
+  if (lyrics.length) drawLyrics(layout, song, lyrics, layers.notes, staffH);
   layout.cursor = el('rect', { x: 0, y: 0, width: 2, height: staffH + 24, class: 'cursor', rx: 1 }, layers.cursor);
   layout.cursor.style.display = 'none';
   layout.staffH = staffH;
@@ -243,6 +246,63 @@ function barGrid(bar, song, mode, zoom) {
     pos += w;
   });
   return { xs, content: Math.max(pos, 30 * zoom) };
+}
+
+/**
+ * Lyrics: each line starts at its time and runs until the next line starts. Words are
+ * laid out left to right and continue on the next row when a row ends; if there still
+ * isn't room, the last piece is squeezed.
+ */
+function drawLyrics(layout, song, lyrics, g, staffH) {
+  const CH = 6.4; // rough width of a character at the lyric font size
+  const bars = new Map(layout.bars.map((B) => [B.index, B]));
+  const lastBar = layout.bars[layout.bars.length - 1];
+  const rowEnd = new Map(), rowStart = new Map();
+  for (const B of layout.bars) {
+    rowEnd.set(B.row, Math.max(rowEnd.get(B.row) || 0, B.x + B.w));
+    rowStart.set(B.row, Math.min(rowStart.get(B.row) ?? Infinity, B.x));
+  }
+  const posOf = (t) => {
+    const q = (t - song.offset) / song.slotDur;
+    let bi = Math.floor(q / song.spb);
+    if (bi < 0) return { row: 0, x: rowStart.get(0) };
+    if (!bars.has(bi)) return { row: lastBar.row, x: lastBar.x + lastBar.w };
+    const B = bars.get(bi);
+    return { row: B.row, x: xAt(B, q - bi * song.spb) };
+  };
+  layout.lyricEls = [];
+  lyrics.forEach((ly, i) => {
+    const a = posOf(ly.t);
+    const b = i + 1 < lyrics.length ? posOf(lyrics[i + 1].t) : { row: lastBar.row, x: rowEnd.get(lastBar.row) };
+    const segs = [];
+    for (let r = a.row; r <= Math.max(a.row, b.row); r++) {
+      const x0 = r === a.row ? a.x - 3 : rowStart.get(r) + 4;
+      const x1 = (r === b.row ? b.x : rowEnd.get(r)) - 6;
+      if (x1 > x0 + 8 || r === a.row) segs.push({ r, x0, x1: Math.max(x1, x0 + 8) });
+    }
+    const words = ly.text.split(/\s+/).filter(Boolean);
+    const els = [];
+    let wi = 0;
+    segs.forEach((sg, k) => {
+      const last = k === segs.length - 1;
+      let line = '';
+      while (wi < words.length) {
+        const next = line ? `${line} ${words[wi]}` : words[wi];
+        if (!last && line && next.length * CH > sg.x1 - sg.x0) break;
+        line = next; wi++;
+        if (!last && line.length * CH > sg.x1 - sg.x0) break; // one long word
+      }
+      if (!line) return;
+      const y = layout.rows[sg.r].yStaff + staffH + G.rhythm + 10;
+      const attrs = { x: sg.x0, y, class: 'lyric' };
+      const room = sg.x1 - sg.x0;
+      if (line.length * CH > room) { attrs.textLength = room; attrs.lengthAdjust = 'spacingAndGlyphs'; }
+      const t = el('text', attrs, g);
+      t.textContent = line;
+      els.push(t);
+    });
+    layout.lyricEls.push({ idx: ly.idx, t0: ly.t, t1: i + 1 < lyrics.length ? lyrics[i + 1].t : Infinity, els });
+  });
 }
 
 /** x of a (fractional) grid slot inside bar B. */

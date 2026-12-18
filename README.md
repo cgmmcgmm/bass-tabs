@@ -48,6 +48,11 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
 - **Layout**:
   - Compact or by-time note spacing, and horizontal spacing (Settings → Layout).
   - Tap a bar number to start a new line there, add space before the bar, or give it a section name (e.g. Chorus). These are saved in the project.
+- **Lyrics**: 🎤 Lyrics in the bottom bar.
+  - Paste the lyrics, one line per phrase.
+  - Place each line by tapping **T** while the song plays (snaps to the beat), or turn on *Click to place* and click the tab.
+  - Lines show under the tab, wrap across rows, and the current line is highlighted during playback.
+  - Positions are stored in seconds, so they survive tempo or downbeat changes. Saved in projects and printed.
 - **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and:
   - **Bars per line:** Auto, or a fixed number; everything scales to fit.
   - **Size:** a true zoom of everything.
@@ -74,6 +79,7 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
 | B | Use the selected note as the downbeat (beat 1) |
 | J | Merge the selected note into the previous one |
 | Del | Delete the selected note |
+| T | Lyrics: place the next line at the current position (Lyrics panel open) |
 | ? | Show all shortcuts |
 | Ctrl/⌘ + P | Print preview (press again to print) |
 

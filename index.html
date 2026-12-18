@@ -184,6 +184,7 @@
       <button class="tbtn sm" id="key-up" title="Transpose up a semitone">+</button>
     </div>
     <div class="tgroup">
+      <button class="toggle" id="lyrics-btn" title="Lyrics">🎤 Lyrics</button>
       <button class="toggle" id="mixer-btn" title="Tracks & volumes">🎚 Mixer</button>
     </div>
   </footer>
@@ -226,6 +227,20 @@
     <p class="print-tip muted small">Tip: choose “Save as PDF” in the print dialog to get a PDF.</p>
   </div>
   <div id="print-root" class="print-root"></div>
+
+  <section id="lyrics-panel" class="lyrics-panel" hidden aria-label="Lyrics">
+    <div class="insp-head"><b>Lyrics</b><button class="x" id="lyrics-close" aria-label="Close">×</button></div>
+    <textarea id="lyrics-text" rows="5" placeholder="Paste the lyrics here, one line per phrase."></textarea>
+    <div class="inline">
+      <button class="btn primary sm" id="ly-tap" title="Place the next line where the song is now (T)">Tap: next line here (T)</button>
+      <button class="toggle" id="ly-click" title="Click on the tab to place the next line there">Click to place</button>
+      <button class="btn sm" id="ly-clear">Clear placements</button>
+    </div>
+    <p class="muted small">Play the song and tap when each line starts; it snaps to the nearest beat. Or turn on
+      <b>Click to place</b> and click the tab. Use ◀ ▶ to nudge a line by a beat.</p>
+    <p class="muted small" id="ly-count"></p>
+    <ol id="ly-list" class="ly-list"></ol>
+  </section>
 
   <div id="toast" class="toast" hidden role="status"></div>
   <div id="kind-menu" class="kind-menu" hidden></div>
@@ -286,6 +301,7 @@
       <span class="kk"><kbd>J</kbd></span><span>Merge with previous note</span>
       <span class="kk"><kbd>Del</kbd></span><span>Delete note</span>
       <h5>General</h5>
+      <span class="kk"><kbd>T</kbd></span><span>Lyrics: place the next line here</span>
       <span class="kk"><kbd>Ctrl</kbd> <kbd>P</kbd></span><span>Print preview (again to print)</span>
       <span class="kk"><kbd>?</kbd></span><span>Show / hide this list</span>
       <span class="kk"><kbd>Esc</kbd></span><span>Close panels, deselect</span>

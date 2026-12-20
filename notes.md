@@ -16,6 +16,8 @@
 - ~~Use an uploaded recording as a track~~: add it in the Mixer and lock it with 🔒. (Comparing a recording against the tab is still open, below.)
 
 ### Open (roughly quickest first)
+- **Add notes**, not just edit or delete them: put a new note on an empty beat (click a string at a position, type the fret), and set or change its length.
+- **Better lyrics editing:** typing and fixing lyrics in place on the tab (Songsterr-style), per word or syllable, instead of only placing whole lines from a text box.
 - **Live input:** play along through an audio interface or mic. The input is monitored and mixed with the tracks, and there's a latency setting.
 - **Repeat signs** (section names are done).
 - **Record the live input** while the song plays, in sync with the tab and loop. The take is added as a locked track.

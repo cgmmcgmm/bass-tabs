@@ -16,7 +16,10 @@
 - ~~Use an uploaded recording as a track~~: add it in the Mixer and lock it with 🔒. (Comparing a recording against the tab is still open, below.)
 
 ### Open (roughly quickest first)
-- **Add notes**, not just edit or delete them: put a new note on an empty beat (click a string at a position, type the fret), and set or change its length.
+- **Cloud files and share links (Google Drive):** sign in with Google, open/save projects and audio in your own Drive, and share a link (`?drive=<folder id>`) that opens a project straight away. Firebase considered: good for accounts, but audio storage and download costs (and hosting copyrighted stems) make Drive the better first step.
+- **Add bars and notes by hand**, not just edit or delete detected ones:
+  - Notes: put a new note on an empty beat (click a string at a position, type the fret), and set or change its length.
+  - Bars: insert empty bars (before/after a bar, or at the end), delete bars, maybe duplicate a bar. Writing a tab from scratch with no audio should work too.
 - **Better lyrics editing:** typing and fixing lyrics in place on the tab (Songsterr-style), per word or syllable, instead of only placing whole lines from a text box.
 - **Live input:** play along through an audio interface or mic. The input is monitored and mixed with the tracks, and there's a latency setting.
 - **Repeat signs** (section names are done).

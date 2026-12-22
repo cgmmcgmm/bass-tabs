@@ -31,7 +31,7 @@ export function renderTab(svgHost, song, opts = {}) {
 
   // Where each grid slot sits inside each bar (before stretching rows to the page width).
   const zoom = Math.max(0.4, Math.min(3, opts.zoom || 1));
-  const grids = song.bars.map((bar) => barGrid(bar, song, opts.spacing || 'compact', zoom));
+  const grids = song.bars.map((bar) => widenSlots(barGrid(bar, song, opts.spacing || 'compact', zoom), opts.minSlot || 0));
   const barW = grids.map((g) => G.padL + G.padR + g.content);
 
   // Pack rows (honouring manual line breaks), then justify.
@@ -314,6 +314,14 @@ function drawLyrics(layout, song, lyrics, g, staffH) {
   });
 }
 
+/** Make every grid slot at least `min` px wide (used while adding notes, so each beat is easy to click). */
+function widenSlots(g, min) {
+  if (!min) return g;
+  const xs = [0];
+  for (let s = 1; s < g.xs.length; s++) xs.push(xs[s - 1] + Math.max(min, g.xs[s] - g.xs[s - 1]));
+  return { xs, content: Math.max(g.content, xs[xs.length - 1]) };
+}
+
 /** x of a (fractional) grid slot inside bar B. */
 function xAt(B, slot) {
   const i = Math.max(0, Math.min(B.xs.length - 2, Math.floor(slot)));
@@ -359,4 +367,18 @@ export function rangeRects(layout, song, a, b) {
     out.push({ x: xa, y: B.y - 22, width: Math.max(1, xb - xa), height: layout.staffH + 22 + 36 });
   }
   return out;
+}
+
+/**
+ * Where a click lands on the grid: bar, nearest slot, string, and the slot's start time.
+ * Returns null outside the tab.
+ */
+export function gridAt(layout, song, px, py) {
+  const hit = timeAt(layout, song, px, py);
+  if (!hit) return null;
+  const B = layout.bars.find((b) => b.index === hit.bar);
+  const slot = Math.max(0, Math.min(song.spb - 1, Math.round(slotAt(B, px))));
+  const nStr = song.tuning.strings.length;
+  const s = Math.max(0, Math.min(nStr - 1, nStr - 1 - Math.round((py - B.y) / G.gap)));
+  return { bar: hit.bar, slot, s, t: song.offset + (hit.bar * song.spb + slot) * song.slotDur };
 }

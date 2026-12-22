@@ -1,5 +1,5 @@
 import { TUNINGS, segmentNotes, estimateTempo, arrange, positionsFor, noteName, toAsciiTab } from './transcribe.js';
-import { renderTab, cursorPos, timeAt, rangeRects } from './tab-render.js';
+import { renderTab, cursorPos, timeAt, rangeRects, gridAt } from './tab-render.js';
 import { pluck, click, makeDemo, encodeWav, SYNTH_PRESETS } from './synth.js';
 import { toMidi } from './midi.js';
 import { buildPrint, fitPreview } from './print.js';
@@ -27,6 +27,8 @@ const state = {
   tabTrack: null, // id of the track the tab is transcribed from
   barMarks: {},   // bar index -> { br, gap, label }: manual line breaks / spacing / section names
   lyrics: { text: '', at: {} }, // at: line index -> song time (s) where the line starts
+  minBars: 0,     // keep at least this many bars (empty bars added by hand)
+  editMode: false, noteLen: 4, // 'Add notes' mode; length for new notes in 16ths
 };
 
 /* ---------- settings ---------- */
@@ -71,6 +73,7 @@ const arrOpts = () => ({
   grid: +$('grid').value, beatsPerBar: +$('beats').value,
   tuning: TUNINGS[$('tuning').value], maxFret: Math.max(5, Math.min(30, +$('max-fret').value || 20)),
   transpose: state.transpose || 0,
+  minBars: state.minBars || 0,
 });
 
 /* ---------- loading ---------- */
@@ -137,7 +140,7 @@ async function newProject(files) {
   mixer.clear();
   state.feat = null; state.seg = null; state.song = null;
   state.loop = null; state.loopOn = false; state.selected = null; mixer.setLoop(null);
-  state.barMarks = {};
+  state.barMarks = {}; state.minBars = 0; undoStack.length = 0; redoStack.length = 0;
   state.lyrics = { text: '', at: {} }; $('lyrics-text').value = '';
   setTranspose(0);
   if (CONFIG.instrument.tuning !== 'auto' && TUNINGS[CONFIG.instrument.tuning]) $('tuning').dataset.auto = 'no';
@@ -188,12 +191,14 @@ function projectData() {
     settings: Object.fromEntries(SETTING_IDS.map((id) => [id, $(id).value])),
     tuningManual: $('tuning').dataset.auto === 'no',
     barMarks: Object.keys(state.barMarks).length ? state.barMarks : undefined,
+    minBars: state.minBars || undefined,
     lyrics: state.lyrics.text ? state.lyrics : undefined,
     speed: state.speed, transpose: state.transpose || 0, metro: state.metro, countIn: state.countIn,
     loop: state.loop ? { a: state.loop.a, b: state.loop.b, on: state.loopOn } : null,
     notes: state.seg ? state.seg.notes.map((n) => ({
       start: +n.start.toFixed(4), end: +n.end.toFixed(4), midi: n.midi, vel: +n.vel.toFixed(3),
       ...(n.legato ? { legato: true } : {}), ...(n.deleted ? { deleted: true } : {}), ...(n.pinned ? { pinned: n.pinned } : {}),
+      ...(n.manual ? { manual: true } : {}),
     })) : null,
   };
 }
@@ -262,12 +267,21 @@ async function loadProject(proj, files, fallbackTitle, projectFileName = '') {
   $('tuning').dataset.auto = proj.tuningManual ? 'no' : '';
   state.title = proj.title || fallbackTitle;
   state.barMarks = proj.barMarks || {};
+  state.minBars = proj.minBars || 0;
   state.lyrics = proj.lyrics ? { text: proj.lyrics.text || '', at: proj.lyrics.at || {} } : { text: '', at: {} };
   $('lyrics-text').value = state.lyrics.text;
   setSpeed(proj.speed || 1);
   state.transpose = 0; setTranspose(proj.transpose || 0);
   state.metro = !!proj.metro; $('metro').classList.toggle('on', state.metro);
   state.countIn = !!proj.countIn; $('countin').classList.toggle('on', state.countIn);
+  if (!loaded.length && !proj.tracks.length) { // a tab written by hand: no audio at all
+    state.feat = null; state.tabTrack = null;
+    state.seg = { notes: (proj.notes || []).map((n, i) => ({ ...n, id: i, legato: !!n.legato, fromOnset: true })), tuningShift: 0, onsets: [] };
+    showView('song');
+    rearrange(); renderMixer(); updateTime();
+    toast(`Opened "${state.title}"`);
+    return;
+  }
   if (!loaded.length) {
     showView('empty');
     alert(`None of this project's audio files were selected.\nChoose the project together with: ${proj.tracks.map((t) => t.name).join(', ')}`);
@@ -576,6 +590,7 @@ function placeNextLyric(t) {
   const lines = lyricLines();
   const i = lines.findIndex((_, k) => state.lyrics.at[k] === undefined);
   if (i < 0) { toast(lines.length ? 'All lyric lines are placed.' : 'Paste the lyrics first.'); return; }
+  pushUndo();
   state.lyrics.at[i] = Math.max(0, snapBeat(t));
   render(); renderLyricsPanel();
 }
@@ -639,6 +654,10 @@ function openBarMenu(bi, anchor) {
     $('bar-gap').classList.toggle('on', !!next.gap);
     render();
   };
+  $('bar-ins-before').onclick = () => { m.hidden = true; insertBar(bi); };
+  $('bar-ins-after').onclick = () => { m.hidden = true; insertBar(bi + 1); };
+  $('bar-dup').onclick = () => { m.hidden = true; duplicateBar(bi); };
+  $('bar-del').onclick = () => { m.hidden = true; deleteBar(bi); };
   $('bar-br').onclick = () => set({ br: !(state.barMarks[bi] || {}).br });
   $('bar-gap').onclick = () => set({ gap: !(state.barMarks[bi] || {}).gap });
   $('bar-label').oninput = debounce(() => set({ label: $('bar-label').value.trim() }), 250);
@@ -647,10 +666,14 @@ function openBarMenu(bi, anchor) {
   m.hidden = false;
   m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = Math.min(r.bottom + 6, window.innerHeight - m.offsetHeight - 90) + 'px';
-  setTimeout(() => document.addEventListener('pointerdown', function close(e) {
-    if (!m.contains(e.target)) { m.hidden = true; document.removeEventListener('pointerdown', close); }
-  }), 0);
+  // one "click outside closes it" listener at a time (a leftover one would close the next menu at once)
+  if (barMenuClose) document.removeEventListener('pointerdown', barMenuClose);
+  barMenuClose = (e) => {
+    if (!m.contains(e.target)) { m.hidden = true; document.removeEventListener('pointerdown', barMenuClose); barMenuClose = null; }
+  };
+  setTimeout(() => barMenuClose && document.addEventListener('pointerdown', barMenuClose), 0);
 }
+let barMenuClose = null;
 window.addEventListener('scroll', () => { $('bar-menu').hidden = true; }, { passive: true });
 
 let toastTimer;
@@ -675,7 +698,12 @@ function analyze(samples) {
 /* ---------- pipeline ---------- */
 function retranscribe(detectTempo, pickTuning) {
   if (!state.feat) return;
+  const manual = (state.seg?.notes || []).filter((n) => n.manual && !n.deleted);
   state.seg = segmentNotes(state.feat, segOpts());
+  if (manual.length) { // notes added by hand survive re-detection
+    let id = state.seg.notes.reduce((m, n) => Math.max(m, n.id), -1);
+    for (const n of manual) state.seg.notes.push({ ...n, id: ++id });
+  }
   if (pickTuning && state.seg.notes.length) {
     // choose a tuning that can reach the lowest (robust) note
     const lows = state.seg.notes.map((n) => n.midi).sort((a, b) => a - b);
@@ -696,6 +724,7 @@ function bpmFromNames() {
   return 0;
 }
 function autoTempo() {
+  if (!state.feat) return; // a tab written by hand has no audio to measure
   const hint = bpmFromNames();
   const { bpm, offset } = estimateTempo(state.feat, state.seg.notes, +$('beats').value, hint);
   if (hint) toast(`Tempo ${hint} BPM taken from the file name.`);
@@ -705,6 +734,8 @@ function rearrange() {
   if (!state.seg) return;
   const o = arrOpts();
   state.song = arrange(state.seg.notes, o);
+  const lastBarEnd = state.song.bars[state.song.bars.length - 1].end;
+  mixer.setMinDuration(Math.max(0, lastBarEnd + 0.5)); // play to the end of the tab even past the audio
   // playback order + slide chains (legato note that starts where the previous one ends)
   state.playList = state.song.notes.filter((n) => !n.hidden).sort((a, b) => a.qStart - b.qStart);
   state.playList.forEach((n, i) => {
@@ -729,7 +760,7 @@ function rearrange() {
 function render() {
   if (!state.song) return;
   const host = $('tab-host');
-  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100, marks: state.barMarks, lyrics: placedLyrics() });
+  state.layout = renderTab(host, state.song, { width: host.clientWidth, spacing: $('spacing').value, zoom: +$('zoom').value / 100, marks: state.barMarks, lyrics: placedLyrics(), minSlot: state.editMode ? 26 : 0 });
   applyLoopHighlight();
   if (state.selected != null) selectNote(state.selected, false);
   updateCursor(true);
@@ -1033,10 +1064,10 @@ $('tab-host').addEventListener('pointerdown', (e) => {
   const [x, y] = svgPoint(e);
   const hit = timeAt(state.layout, state.song, x, y);
   const noteEl = e.target.closest('.note');
-  drag = { x0: e.clientX, y0: e.clientY, t0: hit?.t, hit, noteId: noteEl ? +noteEl.dataset.id : null, moved: false };
+  drag = { x0: e.clientX, y0: e.clientY, x, y, t0: hit?.t, hit, noteId: noteEl ? +noteEl.dataset.id : null, moved: false };
 });
 window.addEventListener('pointermove', (e) => {
-  if (!drag || drag.t0 == null || !state.dragToLoop) return;
+  if (!drag || drag.t0 == null || !state.dragToLoop || state.editMode) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
   drag.moved = true;
   const [x, y] = svgPoint(e);
@@ -1051,6 +1082,12 @@ window.addEventListener('pointerup', () => {
     return;
   }
   if (state.lyClick && d.hit && !$('lyrics-panel').hidden) { placeNextLyric(d.hit.t); return; }
+  if (state.editMode) {
+    if (d.noteId != null) { selectNote(d.noteId, true); return; }
+    const g = gridAt(state.layout, state.song, d.x, d.y);
+    if (g) addNoteAt(g);
+    return;
+  }
   if (d.noteId != null) {
     const n = state.song.notes.find((n) => n.id === d.noteId);
     selectNote(d.noteId, true);
@@ -1074,19 +1111,47 @@ function selectNote(id, show = true) {
   const strName = (s) => noteName(tuning.strings[s], false);
   $('insp-title').textContent = `${noteName(n.pm)} — ${strName(n.string)} string, fret ${n.fret}` +
     (n.outOfRange ? ' (out of range)' : '');
+  if (document.activeElement !== $('insp-fret')) $('insp-fret').value = n.fret;
+  const units = Math.round(((n.qEnd - n.qStart) / state.song.slotDur) * (4 / state.song.grid));
+  document.querySelectorAll('.len-btn').forEach((b) => b.classList.toggle('on', +b.dataset.len === units));
+  $('insp-fret').max = arrOpts().maxFret;
   const chips = $('insp-pos'); chips.innerHTML = '';
   for (const c of positionsFor(n.pm, tuning, arrOpts().maxFret)) {
     const b = document.createElement('button');
     b.className = 'btn sm' + (c.s === n.string && c.f === n.fret ? ' on' : '');
     b.textContent = `${strName(c.s)} ${c.f}`;
-    b.onclick = () => { n.pinned = c; rearrange(); };
+    b.onclick = () => { pushUndo(); n.pinned = c; rearrange(); };
     chips.appendChild(b);
   }
 }
+/* ---------- undo / redo ---------- */
+const undoStack = [], redoStack = [];
+function snapshot() {
+  return JSON.stringify({
+    notes: state.seg.notes.map((n) => ({ id: n.id, start: n.start, end: n.end, midi: n.midi, vel: n.vel, legato: n.legato,
+      deleted: n.deleted, pinned: n.pinned, manual: n.manual, fromOnset: n.fromOnset })),
+    barMarks: state.barMarks, lyrics: state.lyrics, minBars: state.minBars, offset: $('offset').value, bpm: $('bpm').value,
+  });
+}
+function pushUndo() {
+  if (!state.seg) return;
+  undoStack.push(snapshot()); if (undoStack.length > 200) undoStack.shift();
+  redoStack.length = 0;
+}
+function restore(snap) {
+  const d = JSON.parse(snap);
+  state.seg.notes = d.notes; state.barMarks = d.barMarks; state.lyrics = d.lyrics; state.minBars = d.minBars;
+  $('offset').value = d.offset; $('bpm').value = d.bpm;
+  rearrange();
+  if (!$('lyrics-panel').hidden) renderLyricsPanel();
+}
+function undo() { if (!undoStack.length) return toast('Nothing to undo'); redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length) return toast('Nothing to redo'); undoStack.push(snapshot()); restore(redoStack.pop()); }
+
 function editSelected(fn) {
   const n = state.song?.notes.find((x) => x.id === state.selected);
   if (!n) return;
-  fn(n); rearrange();
+  pushUndo(); fn(n); rearrange();
 }
 const shiftPitch = (d) => editSelected((n) => { n.midi += d; n.pinned = null; });
 const moveString = (d) => editSelected((n) => {
@@ -1116,6 +1181,7 @@ function mergePrev() {
   const i = vis.findIndex((n) => n.id === state.selected);
   if (i < 1) return;
   const prev = vis[i - 1], cur = vis[i];
+  pushUndo();
   prev.end = Math.max(prev.end, cur.end);
   cur.deleted = true;
   state.selected = prev.id;
@@ -1126,11 +1192,162 @@ $('insp-merge').onclick = mergePrev;
 function useAsDownbeat() {
   const n = state.song?.notes.find((x) => x.id === state.selected);
   if (!n) return;
+  pushUndo();
   $('offset').value = n.start.toFixed(3);
   rearrange();
   toast('Bar lines moved: this note is now on beat 1.');
 }
 $('insp-downbeat').onclick = useAsDownbeat;
+
+/* ---------- adding notes & editing their length / position ---------- */
+const slotsFor = (units) => Math.max(1, Math.round(units / (4 / state.song.grid))); // 16ths -> grid slots
+const nextNoteId = () => state.seg.notes.reduce((m, n) => Math.max(m, n.id), -1) + 1;
+function setEditMode(on) {
+  state.editMode = on;
+  $('edit-toggle').classList.toggle('on', on);
+  $('tab-host').classList.toggle('editing', on);
+  $('edit-hint').hidden = !on;
+  render(); // wider beats while adding notes
+}
+function addNoteAt(g) {
+  const song = state.song, tuning = song.tuning;
+  pushUndo();
+  // a new note replaces whatever was already in that slot
+  for (const n of song.notes) if (!n.hidden && !n.deleted && n.qs === g.bar * song.spb + g.slot) n.deleted = true;
+  const fret = Math.min(state.lastFret ?? 0, arrOpts().maxFret);
+  const start = g.t, end = g.t + slotsFor(state.noteLen) * song.slotDur;
+  const n = { id: nextNoteId(), start, end, midi: tuning.strings[g.s] + fret - (state.transpose || 0), vel: 0.8,
+    legato: false, fromOnset: true, manual: true, pinned: { s: g.s, f: fret } };
+  state.seg.notes.push(n);
+  rearrange();
+  selectNote(n.id);
+  // let the user hear it
+  if (+$('vol-synth').value > 0 || !mixer.tracks.length) {
+    ctx.resume(); pluck(ctx, synthGain, ctx.currentTime + 0.02, n.midi + (state.transpose || 0), 0.4, 0.8, [], 0.06, $('synth-preset').value);
+  }
+}
+function setFret(f) {
+  editSelected((n) => {
+    const s = n.string, tuning = state.song.tuning;
+    f = Math.max(0, Math.min(arrOpts().maxFret, f));
+    n.midi = tuning.strings[s] + f - (state.transpose || 0);
+    n.pinned = { s, f };
+    state.lastFret = f;
+  });
+}
+function setLength(units) {
+  state.noteLen = units;
+  document.querySelectorAll('.len-btn').forEach((b) => b.classList.toggle('on', +b.dataset.len === units));
+  editSelected((n) => { n.start = n.qStart; n.end = n.qStart + slotsFor(units) * state.song.slotDur; });
+}
+function moveNote(d) {
+  editSelected((n) => {
+    const len = n.qEnd - n.qStart;
+    n.start = Math.max(state.song.offset, n.qStart + d * state.song.slotDur);
+    n.end = n.start + len;
+  });
+}
+let fretBuf = '', fretTimer = null;
+function typeFret(digit) {
+  // two digits typed quickly make one fret number (1 then 2 = 12)
+  const two = fretBuf && +(fretBuf + digit) <= arrOpts().maxFret;
+  fretBuf = two ? fretBuf + digit : String(digit);
+  if (two) { undo(); redoStack.length = 0; } // replace the single-digit fret just set, as one step
+  setFret(+fretBuf);
+  clearTimeout(fretTimer); fretTimer = setTimeout(() => (fretBuf = ''), 800);
+}
+$('edit-toggle').onclick = () => setEditMode(!state.editMode);
+$('undo-btn').onclick = undo;
+$('redo-btn').onclick = redo;
+document.querySelectorAll('.len-btn').forEach((b) => (b.onclick = () => setLength(+b.dataset.len)));
+$('insp-fret').addEventListener('change', (e) => setFret(+e.target.value));
+$('insp-left').onclick = () => moveNote(-1);
+$('insp-right').onclick = () => moveNote(1);
+
+/* ---------- bars: insert, duplicate, delete ---------- */
+// Everything from time t0 on moves by dt seconds (notes, lyrics, loop); bar marks move by dBars.
+function shiftFrom(t0, dt, fromBar, dBars) {
+  const eps = 1e-4;
+  // use the quantized start: a note played a hair early still belongs to its bar
+  for (const n of state.seg.notes) if (!n.deleted && (n.qStart ?? n.start) >= t0 - eps) { n.start += dt; n.end += dt; }
+  for (const [i, t] of Object.entries(state.lyrics.at)) if (t >= t0 - eps) state.lyrics.at[i] = Math.max(t0, t + dt);
+  const marks = {};
+  for (const [k, v] of Object.entries(state.barMarks)) {
+    const i = +k;
+    marks[i < fromBar ? i : i + dBars] = v;
+  }
+  state.barMarks = marks;
+  if (state.loop && state.loop.a >= t0 - eps) setLoop(state.loop.a + dt, state.loop.b + dt);
+}
+function insertBar(bi) {
+  const song = state.song, barDur = song.spb * song.slotDur;
+  pushUndo();
+  const nBars = song.bars.length;
+  const t0 = song.offset + bi * barDur;
+  shiftFrom(t0, barDur, bi, 1);
+  state.minBars = Math.max(state.minBars || 0, nBars + 1);
+  rearrange();
+  toast(`Inserted an empty bar ${bi + 1}.`);
+}
+function duplicateBar(bi) {
+  const song = state.song, barDur = song.spb * song.slotDur;
+  const src = song.notes.filter((n) => !n.hidden && !n.deleted && Math.floor(n.qs / song.spb) === bi);
+  pushUndo();
+  shiftFrom(song.offset + (bi + 1) * barDur, barDur, bi + 1, 1);
+  state.minBars = Math.max(state.minBars || 0, song.bars.length + 1);
+  let id = nextNoteId();
+  for (const n of src) {
+    state.seg.notes.push({ ...n, id: id++, start: n.qStart + barDur, end: n.qEnd + barDur, manual: true,
+      pinned: n.pinned || { s: n.string, f: n.fret }, chainPrev: undefined, chainNext: undefined });
+  }
+  rearrange();
+  toast(`Bar ${bi + 1} duplicated.`);
+}
+function deleteBar(bi) {
+  const song = state.song, barDur = song.spb * song.slotDur;
+  const inBar = song.notes.filter((n) => !n.deleted && Math.floor(n.qs / song.spb) === bi);
+  if (inBar.length && !confirm(`Delete bar ${bi + 1} and its ${inBar.length} note${inBar.length > 1 ? 's' : ''}? Later bars move back. (Ctrl+Z undoes it.)`)) return;
+  pushUndo();
+  for (const n of inBar) n.deleted = true;
+  delete state.barMarks[bi];
+  const t1 = song.offset + (bi + 1) * barDur;
+  shiftFrom(t1, -barDur, bi + 1, -1);
+  state.minBars = Math.max(0, Math.min(state.minBars || 0, song.bars.length - 1));
+  rearrange();
+}
+
+/* ---------- a new tab written by hand (no audio) ---------- */
+function openNewTab() {
+  $('new-title').value = 'Untitled';
+  $('new-tab').showModal();
+}
+$('new-create').onclick = (e) => {
+  e.preventDefault();
+  const bpm = Math.max(30, Math.min(300, +$('new-bpm').value || 100));
+  const bars = Math.max(1, Math.min(400, +$('new-bars').value || 16));
+  pause();
+  mixer.clear(); mixer.setLoop(null);
+  state.feat = null; state.tabTrack = null; state.selected = null; state.loop = null; state.loopOn = false;
+  state.barMarks = {}; state.lyrics = { text: '', at: {} }; $('lyrics-text').value = '';
+  undoStack.length = 0; redoStack.length = 0;
+  state.title = $('new-title').value.trim() || 'Untitled';
+  $('bpm').value = bpm; $('offset').value = 0; $('beats').value = $('new-beats').value;
+  $('tuning').value = $('new-tuning').value; $('tuning').dataset.auto = 'no';
+  state.minBars = bars;
+  state.seg = { notes: [], tuningShift: 0, onsets: [] };
+  if (!(+$('vol-synth').value > 0)) { $('vol-synth').value = 0.8; applyVolumes(); } // nothing else to hear
+  setTranspose(0);
+  $('new-tab').close();
+  showView('song');
+  rearrange(); renderMixer(); updateTime();
+  setEditMode(true);
+  toast('Empty tab ready: click a string to add a note.');
+};
+$('new-cancel').onclick = (e) => { e.preventDefault(); $('new-tab').close(); };
+for (const id of ['new-btn', 'new2']) $(id).onclick = openNewTab;
+for (const [k, t] of Object.entries(TUNINGS)) {
+  const o = document.createElement('option'); o.value = k; o.textContent = t.name; $('new-tuning').appendChild(o);
+}
 
 /* ---------- export ---------- */
 function asciiTab() { return state.song ? toAsciiTab(state.song, `${state.title} — Bass Tab`) : ''; }
@@ -1252,6 +1469,11 @@ $('zoom').addEventListener('input', () => { $('zoom-out').textContent = $('zoom'
 $('zoom').addEventListener('input', debounce(render, 60));
 
 window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.target.matches('input, textarea') && state.song) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+    if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); return; }
+  }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && state.song) {
     e.preventDefault();
     if ($('print-dialog').hidden) openPrint(); else window.print();
@@ -1273,8 +1495,14 @@ window.addEventListener('keydown', (e) => {
   else if (k === '?') toggleKeys();
   else if ((k === 't' || k === 'T') && !$('lyrics-panel').hidden) $('ly-tap').click();
   else if (k === 'Escape') { selectNote(null); $('settings').hidden = true; $('keys').hidden = true; }
+  else if ((k === 'n' || k === 'N') && state.song) setEditMode(!state.editMode);
   else if (state.selected != null) {
-    if (k === 'ArrowUp') { e.preventDefault(); moveString(1); }
+    const lens = { w: 16, h: 8, q: 4, e: 2, s: 1 };
+    if (/^[0-9]$/.test(k)) { e.preventDefault(); typeFret(+k); }
+    else if (lens[k.toLowerCase()]) setLength(lens[k.toLowerCase()]);
+    else if (e.shiftKey && k === 'ArrowRight') { e.preventDefault(); moveNote(1); }
+    else if (e.shiftKey && k === 'ArrowLeft') { e.preventDefault(); moveNote(-1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); moveString(1); }
     else if (k === 'ArrowDown') { e.preventDefault(); moveString(-1); }
     else if (k === 'ArrowRight') { e.preventDefault(); stepNote(1); }
     else if (k === 'ArrowLeft') { e.preventDefault(); stepNote(-1); }

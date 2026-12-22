@@ -94,7 +94,14 @@ export class Mixer extends EventTarget {
     else this.ready.then(() => this.post({ type: 'loop', a: this.loop?.a ?? null, b: this.loop?.b ?? null }));
   }
 
-  get duration() { return this.tracks.reduce((m, t) => Math.max(m, t.duration), 0); }
+  /** Playable length even without (or beyond) audio, e.g. a tab written by hand. */
+  setMinDuration(sec) {
+    if (Math.abs((this._minDur || 0) - sec) < 1e-3) return;
+    this._minDur = sec;
+    if (this.node) this.post({ type: 'minlen', sec });
+    else this.ready.then(() => this.post({ type: 'minlen', sec }));
+  }
+  get duration() { return this.tracks.reduce((m, t) => Math.max(m, t.duration), this._minDur || 0); }
   get paused() { return !this._playing; }
   get currentTime() {
     if (!this._playing) return this._pos;
@@ -116,7 +123,7 @@ export class Mixer extends EventTarget {
   async play() {
     await this.ready;
     if (this.ctx.state !== 'running') await this.ctx.resume();
-    if (!this.tracks.length) return;
+    if (!this.duration) return;
     if (this._pos >= this.duration) this.currentTime = 0;
     this._at = this.ctx.currentTime;
     this._playing = true;

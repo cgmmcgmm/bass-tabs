@@ -14,6 +14,7 @@
         <input type="file" id="file" multiple hidden>
         Open<span class="wide-only">files</span>
       </label>
+      <button class="btn" id="new-btn" title="Start an empty tab and write it by hand">New</button>
       <button class="btn" id="save" hidden title="Save project (settings, edits, loop, mix)">Save</button>
       <button class="btn" id="demo">Demo</button>
       <button class="btn icon" id="print-btn" title="Print / save as PDF (Ctrl+P)" aria-label="Print">🖨</button>
@@ -34,6 +35,7 @@
         <div class="drop-actions">
           <label class="btn primary big"><input type="file" id="file2" multiple hidden>Choose files</label>
           <button class="btn big" id="demo2">Try a demo riff</button>
+          <button class="btn big" id="new2">Write a tab from scratch</button>
         </div>
       </div>
     </section>
@@ -49,6 +51,16 @@
         <div class="song-sub" id="song-sub"></div>
         <div class="hint">Click to move the cursor · <span id="hint-drag">drag to set a loop (or use In / Out)</span> · click a note to edit it · tap a bar number for line breaks &amp; section names</div>
       </div>
+      <div class="edit-bar">
+        <button class="toggle" id="edit-toggle" title="Add notes by clicking on the tab (N)">✎ Add notes</button>
+        <span class="tlabel">Length</span>
+        <span class="seg len-seg">
+          <button class="len-btn" data-len="16" title="Whole (W)">1</button><button class="len-btn" data-len="8" title="Half (H)">½</button><button class="len-btn on" data-len="4" title="Quarter (Q)">¼</button><button class="len-btn" data-len="2" title="Eighth (E)">⅛</button><button class="len-btn" data-len="1" title="Sixteenth (S)">1/16</button>
+        </span>
+        <button class="btn sm" id="undo-btn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="btn sm" id="redo-btn" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+        <span id="edit-hint" class="muted small" hidden>Click a string to add a note there, then type the fret number. Tap a bar number to insert or delete bars.</span>
+      </div>
       <div id="tab-host" class="tab-host"></div>
     </section>
   </main>
@@ -56,6 +68,15 @@
   <div id="inspector" class="inspector" hidden>
     <div class="insp-head"><b id="insp-title"></b><button class="x" id="insp-close" aria-label="Close">×</button></div>
     <div class="insp-row"><span class="lbl">Position</span><div id="insp-pos" class="chips"></div></div>
+    <div class="insp-row"><span class="lbl">Fret</span>
+      <input type="number" id="insp-fret" min="0" max="24" step="1" inputmode="numeric" aria-label="Fret">
+      <span class="lbl" style="width:auto">Length</span>
+      <span class="seg len-seg">
+        <button class="len-btn" data-len="16" title="Whole (W)">1</button><button class="len-btn" data-len="8" title="Half (H)">½</button><button class="len-btn on" data-len="4" title="Quarter (Q)">¼</button><button class="len-btn" data-len="2" title="Eighth (E)">⅛</button><button class="len-btn" data-len="1" title="Sixteenth (S)">1/16</button>
+      </span>
+      <button class="btn sm" id="insp-left" title="Move one step earlier (Shift+←)">◀</button>
+      <button class="btn sm" id="insp-right" title="Move one step later (Shift+→)">▶</button>
+    </div>
     <div class="insp-row"><span class="lbl">Pitch</span>
       <button class="btn sm" id="insp-down">− semitone</button>
       <button class="btn sm" id="insp-up">+ semitone</button>
@@ -66,7 +87,7 @@
       <button class="btn sm" id="insp-merge" title="Join this note onto the previous one (J)">Merge with previous</button>
       <button class="btn sm danger" id="insp-del">Delete note</button></div>
     <div class="insp-row">
-      <span class="muted small">Keys: ↑↓ string · +/− pitch · ←→ next note · B downbeat · J merge · Del</span></div>
+      <span class="muted small">Keys: 0–9 fret · W H Q E S length · Shift+←→ move · ↑↓ string · +/− pitch · ←→ next note · Del · Ctrl+Z undo</span></div>
   </div>
 
   <aside id="settings" class="drawer" hidden>
@@ -244,10 +265,36 @@
     <ol id="ly-list" class="ly-list"></ol>
   </section>
 
+  <dialog id="new-tab" class="dlg">
+    <form method="dialog">
+      <h3>New empty tab</h3>
+      <div class="new-grid">
+        <label>Title <input type="text" id="new-title" value="Untitled"></label>
+        <label>Tempo (BPM) <input type="number" id="new-bpm" value="100" min="30" max="300"></label>
+        <label>Time signature <select id="new-beats"><option value="4">4/4</option><option value="3">3/4</option><option value="2">2/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
+        <label>Bars <input type="number" id="new-bars" value="16" min="1" max="400"></label>
+        <label>Tuning <select id="new-tuning"></select></label>
+      </div>
+      <p class="muted small">You can add audio later from the Mixer. Notes are added by clicking on the tab (✎ Add notes).</p>
+      <div class="inline">
+        <button class="btn primary sm" id="new-create">Create</button>
+        <button class="btn sm" id="new-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden role="status"></div>
   <div id="kind-menu" class="kind-menu" hidden></div>
   <div id="bar-menu" class="bar-menu" hidden>
     <b id="bar-menu-title">Bar</b>
+    <div class="bm-row">
+      <button class="bm-opt sm" id="bar-ins-before" title="Insert an empty bar before this one">+ Bar before</button>
+      <button class="bm-opt sm" id="bar-ins-after" title="Insert an empty bar after this one">+ Bar after</button>
+    </div>
+    <div class="bm-row">
+      <button class="bm-opt sm" id="bar-dup" title="Insert a copy of this bar after it">⧉ Duplicate</button>
+      <button class="bm-opt sm danger" id="bar-del" title="Delete this bar; later bars move back">🗑 Delete bar</button>
+    </div>
     <button class="bm-opt" id="bar-br">↵ Start a new line here</button>
     <button class="bm-opt" id="bar-gap">⇥ Add space before this bar</button>
     <label class="bm-label">Section name <input type="text" id="bar-label" placeholder="e.g. Chorus" maxlength="40" spellcheck="false"></label>
@@ -299,9 +346,16 @@
       <span class="kk"><kbd>←</kbd> <kbd>→</kbd></span><span>Previous / next note</span>
       <span class="kk"><kbd>↑</kbd> <kbd>↓</kbd></span><span>Move to another string</span>
       <span class="kk"><kbd>+</kbd> <kbd>−</kbd></span><span>Pitch up / down a semitone</span>
+      <span class="kk"><kbd>0</kbd>–<kbd>9</kbd></span><span>Set the fret (two digits quickly = 10+)</span>
+      <span class="kk"><kbd>W</kbd> <kbd>H</kbd> <kbd>Q</kbd> <kbd>E</kbd> <kbd>S</kbd></span><span>Length: whole, half, quarter, 8th, 16th</span>
+      <span class="kk"><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Move the note one step</span>
       <span class="kk"><kbd>B</kbd></span><span>Use as downbeat (beat 1)</span>
       <span class="kk"><kbd>J</kbd></span><span>Merge with previous note</span>
       <span class="kk"><kbd>Del</kbd></span><span>Delete note</span>
+      <h5>Editing</h5>
+      <span class="kk"><kbd>N</kbd></span><span>Add-notes mode on / off</span>
+      <span class="kk"><kbd>Ctrl</kbd> <kbd>Z</kbd></span><span>Undo (Ctrl+Shift+Z or Ctrl+Y: redo)</span>
+      <span class="k-mouse">Bar number</span><span>Insert, duplicate or delete bars</span>
       <h5>General</h5>
       <span class="kk"><kbd>T</kbd></span><span>Lyrics: place the next line here</span>
       <span class="kk"><kbd>Ctrl</kbd> <kbd>P</kbd></span><span>Print preview (again to print)</span>

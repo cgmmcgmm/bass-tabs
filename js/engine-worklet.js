@@ -122,6 +122,7 @@ class Engine extends AudioWorkletProcessor {
       case 'pitch': this.pitch = m.pitch; this.reseed(); break;
       case 'play': this.playing = true; if (this.pos >= this.len) { this.pos = 0; this.reseed(); } break;
       case 'pause': this.playing = false; break;
+      case 'minlen': this.minLen = Math.max(0, m.sec * sampleRate); this.updateLists(); break;
       case 'loop': this.loopA = m.a == null ? -1 : m.a * sampleRate; this.loopB = m.b == null ? -1 : m.b * sampleRate; break;
     }
   }
@@ -129,7 +130,7 @@ class Engine extends AudioWorkletProcessor {
     const all = [...this.tracks.values()];
     this.normList = all.filter((t) => !t.prot);
     this.protList = all.filter((t) => t.prot);
-    this.len = 0; for (const t of all) this.len = Math.max(this.len, t.len);
+    this.len = this.minLen || 0; for (const t of all) this.len = Math.max(this.len, t.len);
   }
   report() { this.port.postMessage({ type: 'pos', pos: this.pos / sampleRate, at: currentTime, playing: this.playing }); }
 

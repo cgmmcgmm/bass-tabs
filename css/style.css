@@ -334,3 +334,28 @@ body.print-open .print-root { display: block; position: fixed; z-index: 71; left
 .ly-step-l select { font: inherit; font-size: 12px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 
 .print-bar select.lpp { min-width: 64px; font-weight: 700; text-align: center; }
+
+/* ---------- editing ---------- */
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; }
+.edit-bar .toggle { padding: 5px 12px; }
+.len-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.len-btn { border: 0; border-right: 1px solid var(--border); background: var(--btn); color: var(--text); font: 700 13px system-ui, sans-serif;
+  padding: 4px 9px; cursor: pointer; min-width: 30px; }
+.len-btn:last-child { border-right: 0; }
+.len-btn.on { background: var(--accent-2); color: #fff; }
+.tab-host.editing .tab-svg { cursor: crosshair; }
+.tab-host.editing { outline: 2px dashed color-mix(in srgb, var(--accent-2) 40%, transparent); outline-offset: 4px; border-radius: 6px; }
+#insp-fret { width: 56px; font: inherit; font-weight: 700; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.bm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bm-opt.sm { font-size: 12px; padding: 6px 8px; }
+.bm-opt.danger { color: #d33; }
+.new-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0; }
+.new-grid label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.new-grid input, .new-grid select { font: inherit; font-size: 14px; color: var(--text); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
+@media (max-width: 700px) { .new-grid { grid-template-columns: 1fr; } #edit-hint { flex-basis: 100%; } }
+@media (max-width: 700px) {
+  #demo, #keys-btn { display: none; }
+  .top-actions { gap: 5px; }
+  .top-actions .btn { padding: 6px 9px; }
+  .topbar { padding: 8px 10px; }
+}

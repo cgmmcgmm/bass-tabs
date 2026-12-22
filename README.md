@@ -61,6 +61,13 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
 
    Rows are never split across pages. Choose “Save as PDF” in the print dialog for a PDF.
 - **Editing**: click a note to move it to another string or fret, change its pitch or octave, or delete it.
+  - **Add notes:** turn on ✎ Add notes (N) and click a string at a beat, then type the fret (two digits quickly for 10+).
+  - **Length and position:** W/H/Q/E/S set the length (whole … 16th), and Shift+←/→ moves a note by one step.
+  - **Bars:** tap a bar number to insert an empty bar before/after, duplicate it, or delete it.
+  - **New tab from scratch:** **New** starts an empty tab with no audio (tempo, time signature, bars, tuning). It plays through the tab synth.
+  - **Undo / redo:** Ctrl+Z / Ctrl+Shift+Z.
+  - **Re-detection:** notes you added survive re-running detection.
+  - With audio, inserting or deleting bars shifts the tab against the recording from that point on.
 - **Export**: plain-text tab (.txt), downloaded or copied, or a **MIDI** file (tempo, time signature, transposed pitches, bass sound matching the synth preset).
 - **Synth sounds**: six tab-synth presets (finger, pick, slap, synth, muted, sub), chosen in the Mixer. Choosing one plays a preview.
 

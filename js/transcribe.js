@@ -429,7 +429,7 @@ export function arrange(notes, o) {
   for (const nt of live) {
     const qs = Math.round((nt.start - offset) / slotDur);
     const prev = bySlot.get(qs);
-    const score = nt.vel * (nt.end - nt.start);
+    const score = nt.manual ? Infinity : nt.vel * (nt.end - nt.start); // notes added by hand always win their slot
     if (!prev || score > prev.score) bySlot.set(qs, { note: nt, qs, score });
   }
   const items = [...bySlot.values()].sort((a, b) => a.qs - b.qs);
@@ -450,7 +450,7 @@ export function arrange(notes, o) {
   });
 
   const last = items[items.length - 1];
-  const nBars = Math.max(1, last ? Math.ceil((last.qs + last.dur) / spb) : 1);
+  const nBars = Math.max(1, o.minBars || 0, last ? Math.ceil((last.qs + last.dur) / spb) : 1);
   const bars = Array.from({ length: nBars }, (_, i) => ({
     index: i, start: offset + i * spb * slotDur, end: offset + (i + 1) * spb * slotDur, events: [],
   }));

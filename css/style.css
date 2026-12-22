@@ -359,3 +359,13 @@ body.print-open .print-root { display: block; position: fixed; z-index: 71; left
   .top-actions .btn { padding: 6px 9px; }
   .topbar { padding: 8px 10px; }
 }
+
+.tab-host { position: relative; }
+.ly-input { position: absolute; z-index: 5; width: 96px; font: 600 13px system-ui, sans-serif; text-align: center; padding: 2px 4px;
+  border: 2px solid var(--accent-2); border-radius: 6px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); }
+.tab-host.typing .tab-svg { cursor: text; }
+.tab-host.typing { outline: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: 6px; }
+.ly-list input.ly-text { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: transparent;
+  border: 1px solid transparent; border-radius: 5px; padding: 2px 4px; }
+.ly-list input.ly-text:hover { border-color: var(--border); }
+.ly-list input.ly-text:focus { border-color: var(--accent-2); background: var(--bg); outline: none; }

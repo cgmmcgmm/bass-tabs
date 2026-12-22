@@ -52,7 +52,12 @@ Then open http://localhost:8000. Click **Demo** to try it without a file. It als
   - Paste the lyrics, one line per phrase.
   - Place each line by tapping **T** while the song plays (snaps to the beat), or turn on *Click to place* and click the tab.
   - Lines show under the tab, wrap across rows, and the current line is highlighted during playback.
-  - Positions are stored in seconds, so they survive tempo or downbeat changes. Saved in projects and printed.
+  - **Type on the tab:** click under a beat and type a word.
+    - Space moves to the next step and Tab to the next bass note (Shift goes back).
+    - Backspace on an empty box deletes; Alt+←/→ nudges.
+  - **Split a line into words:** ✂ spreads a placed line one word per beat, splitting "beau-ti-ful" into syllables.
+  - **Edit in the list:** lines can be edited or deleted right there.
+  - Positions are stored in seconds, so they survive tempo or downbeat changes. Saved in projects and printed; lyric edits can be undone.
 - **Print / PDF**: 🖨 (or Ctrl/⌘+P) opens a page preview with portrait or landscape, A4 or Letter, and:
   - **Lines per page:** Auto, or a fixed number spread evenly down each page.
   - **Vertical space:** the gap between lines. Lower squeezes lines together; nothing gets smaller.

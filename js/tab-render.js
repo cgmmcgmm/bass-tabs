@@ -24,7 +24,8 @@ export function renderTab(svgHost, song, opts = {}) {
   const nStr = song.tuning.strings.length;
   const staffH = (nStr - 1) * G.gap;
   const lyrics = (opts.lyrics || []).filter((l) => l.text).sort((a, b) => a.t - b.t);
-  const lyricH = lyrics.length ? 20 : 0;   // extra band under each row for lyrics
+  const syllables = (opts.syllables || []).filter((w) => w.text).sort((a, b) => a.t - b.t);
+  const lyricH = lyrics.length || syllables.length || opts.lyricBand ? 20 : 0; // band under each row for lyrics
   const rowGap = opts.rowGap ?? G.rowGap;
   const rowH = G.top + staffH + G.rhythm + lyricH + rowGap;
   const upS = 4 / song.grid;
@@ -176,7 +177,8 @@ export function renderTab(svgHost, song, opts = {}) {
   });
 
   // cursor
-  if (lyrics.length) drawLyrics(layout, song, lyrics, layers.notes, staffH);
+  layout.lyricY = (r) => layout.rows[r].yStaff + staffH + G.rhythm + 10; // baseline of the lyric band
+  if (lyrics.length || syllables.length) drawLyrics(layout, song, lyrics, layers.notes, staffH, syllables);
   layout.cursor = el('rect', { x: 0, y: 0, width: 2, height: staffH + 24, class: 'cursor', rx: 1 }, layers.cursor);
   layout.cursor.style.display = 'none';
   layout.staffH = staffH;
@@ -262,7 +264,7 @@ function barGrid(bar, song, mode, zoom) {
  * laid out left to right and continue on the next row when a row ends; if there still
  * isn't room, the last piece is squeezed.
  */
-function drawLyrics(layout, song, lyrics, g, staffH) {
+function drawLyrics(layout, song, lyrics, g, staffH, syllables = []) {
   const CH = 6.4; // rough width of a character at the lyric font size
   const bars = new Map(layout.bars.map((B) => [B.index, B]));
   const lastBar = layout.bars[layout.bars.length - 1];
@@ -280,7 +282,9 @@ function drawLyrics(layout, song, lyrics, g, staffH) {
     return { row: B.row, x: xAt(B, q - bi * song.spb) };
   };
   layout.lyricEls = [];
+  const hasWords = (t0, t1) => syllables.some((w) => w.t >= t0 - 1e-3 && w.t < t1 - 1e-3);
   lyrics.forEach((ly, i) => {
+    if (hasWords(ly.t, i + 1 < lyrics.length ? lyrics[i + 1].t : Infinity)) return; // shown word by word instead
     const a = posOf(ly.t);
     const b = i + 1 < lyrics.length ? posOf(lyrics[i + 1].t) : { row: lastBar.row, x: rowEnd.get(lastBar.row) };
     const segs = [];
@@ -311,6 +315,18 @@ function drawLyrics(layout, song, lyrics, g, staffH) {
       els.push(t);
     });
     layout.lyricEls.push({ idx: ly.idx, t0: ly.t, t1: i + 1 < lyrics.length ? lyrics[i + 1].t : Infinity, els });
+  });
+  // words / syllables typed on the tab: centred on their beat, squeezed only if they'd overlap the next one
+  syllables.forEach((w, i) => {
+    const a = posOf(w.t), nxt = syllables[i + 1] ? posOf(syllables[i + 1].t) : null;
+    const room = nxt && nxt.row === a.row ? nxt.x - a.x - 4 : Infinity;
+    const y = layout.rows[a.row].yStaff + staffH + G.rhythm + 10;
+    const attrs = { x: a.x, y, class: 'lyric word', 'text-anchor': 'middle' };
+    const est = w.text.length * CH;
+    if (est > room && room > 6) { attrs.textLength = room; attrs.lengthAdjust = 'spacingAndGlyphs'; }
+    const t = el('text', attrs, g);
+    t.textContent = w.text;
+    layout.lyricEls.push({ word: true, t0: w.t, t1: syllables[i + 1] ? syllables[i + 1].t : w.t + 2, els: [t] });
   });
 }
 

@@ -20,7 +20,7 @@ export function buildPrint(root, song, o) {
   const tmp = document.createElement('div');
   tmp.style.cssText = `position:absolute;left:-100000px;top:0;width:${cw}px`;
   document.body.appendChild(tmp);
-  const base = { spacing: o.spacing, zoom: o.hspace, marks: o.marks, lyrics: o.lyrics, rowGap: 0 };
+  const base = { spacing: o.spacing, zoom: o.hspace, marks: o.marks, lyrics: o.lyrics, syllables: o.syllables, rowGap: 0 };
   let scale = o.size || 0.8;
   const HEADER = 64, FOOTER = 22;
 

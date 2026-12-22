@@ -61,7 +61,7 @@
         <button class="btn sm" id="redo-btn" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
         <span id="edit-hint" class="muted small" hidden>Click a string to add a note there, then type the fret number. Tap a bar number to insert or delete bars.</span>
       </div>
-      <div id="tab-host" class="tab-host"></div>
+      <div id="tab-host" class="tab-host"><div id="tab-svg-host"></div><input id="ly-input" class="ly-input" hidden spellcheck="false" autocomplete="off" aria-label="Lyric at this beat"></div>
     </section>
   </main>
 
@@ -256,11 +256,15 @@
       <button class="btn primary sm" id="ly-tap" title="Place the next line where the song is now (T)">Tap: next line here (T)</button>
       <button class="toggle" id="ly-click" title="Click on the tab to place the next line there">Click to place</button>
       <button class="btn sm" id="ly-clear">Clear placements</button>
+      <button class="toggle" id="ly-type" title="Click under a beat on the tab and type the word there">✎ Type on the tab</button>
+      <span class="small muted" id="ly-where"></span>
       <label class="ly-step-l" title="How far ◀ ▶ move a line, and what tapping/clicking snaps to">Step
         <select id="ly-step"><option value="1">1 beat</option><option value="2">1/8</option><option value="4" selected>1/16</option><option value="fine">Fine (20 ms)</option></select></label>
     </div>
-    <p class="muted small">Play the song and tap when each line starts; it snaps to the Step setting. Or turn on
-      <b>Click to place</b> and click the tab. Use ◀ ▶ to nudge a line by one step.</p>
+    <p class="muted small">Place whole lines: play and tap <b>T</b> when each starts (snaps to the Step), or use <b>Click to place</b>.
+      Edit or delete lines right in the list; ◀ ▶ nudge, ✂ splits a line into words on the tab.</p>
+    <p class="muted small"><b>Type on the tab:</b> click under a beat and type. <b>Space</b> next step · <b>Tab</b> next note ·
+      <b>Shift</b> = back · <b>Backspace</b> on empty deletes · <b>Alt+←→</b> nudge · <b>Enter</b> done.</p>
     <p class="muted small" id="ly-count"></p>
     <ol id="ly-list" class="ly-list"></ol>
   </section>

@@ -12,13 +12,13 @@
 - ~~Compact spacing and zoom~~
 - ~~Manual line breaks, spacing and section names~~: tap a bar number.
 - ~~Add bars and notes by hand~~: Add notes mode, lengths, move, insert/duplicate/delete bars, new empty tab, undo/redo.
+- ~~Better lyrics editing~~: type words on the tab, split lines into words, edit lines in the list.
 - ~~Lyrics~~: paste, then tap or click to place each line.
 - ~~Print preview~~: portrait/landscape, A4/Letter, size; PDF through the print dialog.
 - ~~Use an uploaded recording as a track~~: add it in the Mixer and lock it with 🔒. (Comparing a recording against the tab is still open, below.)
 
 ### Open (roughly quickest first)
 - **Cloud files and share links (Google Drive):** sign in with Google, open/save projects and audio in your own Drive, and share a link (`?drive=<folder id>`) that opens a project straight away. Firebase considered: good for accounts, but audio storage and download costs (and hosting copyrighted stems) make Drive the better first step.
-- **Better lyrics editing:** typing and fixing lyrics in place on the tab (Songsterr-style), per word or syllable, instead of only placing whole lines from a text box.
 - **Live input:** play along through an audio interface or mic. The input is monitored and mixed with the tracks, and there's a latency setting.
 - **Repeat signs** (section names are done).
 - **Record the live input** while the song plays, in sync with the tab and loop. The take is added as a locked track.
